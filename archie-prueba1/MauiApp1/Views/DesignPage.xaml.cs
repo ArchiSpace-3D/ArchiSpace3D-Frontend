@@ -1,23 +1,20 @@
+using System.Web;
 using MauiApp1.Models;
 using MauiApp1.Services;
-using System.Text;
-using System.Text.Json;
-using System.Web;
 
 namespace MauiApp1.Views;
 
 public partial class DesignPage : ContentPage
 {
-    private bool _is3DMode = false;
-    private bool _isOrthoEnabled = false;
-    private bool _isWebViewReady = false;
-    private int? _loadedProjectId = null;
-    private string? _pendingBase64Plan = null;
+    private bool _is3DMode;
+    private bool _isWebViewReady;
+    private bool _themeSubscribed;
+    private int? _loadedProjectId;
+    private string? _pendingBase64Plan;
 
-    // CLIENTE
-    private bool _pickMode = false;
-    private bool _enviando = false;
-    private string _versionTexto = "";
+    private bool _pickMode;
+    private bool _enviando;
+    private string _versionTexto = string.Empty;
     private string? _zonaNombre, _zonaTipo, _zonaX, _zonaY;
     private FileResult? _fotoSolicitud;
 
@@ -30,7 +27,13 @@ public partial class DesignPage : ContentPage
     {
         base.OnAppearing();
 
-        ActualizarEncabezadoYPermisos();
+        if (!_themeSubscribed && Application.Current != null)
+        {
+            Application.Current.RequestedThemeChanged += OnAppThemeChanged;
+            _themeSubscribed = true;
+        }
+
+        ActualizarEncabezadoCliente();
 
         if (!_isWebViewReady)
         {
@@ -47,64 +50,42 @@ public partial class DesignPage : ContentPage
         }
     }
 
-    private void ActualizarEncabezadoYPermisos()
+    protected override void OnDisappearing()
     {
-        bool esArquitecto = UserSession.EsArquitecto;
-
-        ProjectTitleLabel.Text = UserSession.ActiveProject != null
-            ? UserSession.ActiveProject.Nombre
-            : "Editor de Espacios";
-
-        string sufijoRol = esArquitecto ? "" : " • Solo lectura";
-        ModoLabel.Text = (_is3DMode ? "Modo: 3D Vista" : "Modo: 2D Plano") + sufijoRol;
-
-        ToolbarScroll.IsVisible = esArquitecto && !_is3DMode;
-        BtnUndo.IsVisible = esArquitecto && !_is3DMode;
-        BtnGuardarPlano.IsVisible = esArquitecto;
-
-        if (!esArquitecto)
+        base.OnDisappearing();
+        if (_themeSubscribed && Application.Current != null)
         {
-            ContextTitle.Text = _is3DMode ? "Vista 3D Interactiva" : "Vista de Plano 2D";
-            ContextDesc.Text = _is3DMode
-                ? "Gira con un dedo y haz zoom con dos dedos para explorar el modelo."
-                : "Desliza con un dedo o haz zoom con dos dedos. Usa Historial para ver versiones.";
+            Application.Current.RequestedThemeChanged -= OnAppThemeChanged;
+            _themeSubscribed = false;
         }
+    }
 
-        // CLIENTE: interfaz propia; el arquitecto conserva la suya
-        ArchitectTopBar.IsVisible = esArquitecto;
-        ContextPanel.IsVisible = esArquitecto;
-        ClientTopBar.IsVisible = !esArquitecto;
-        ClientFabs.IsVisible = !esArquitecto;
+    private void OnAppThemeChanged(object? sender, AppThemeChangedEventArgs e)
+    {
+        MainThread.BeginInvokeOnMainThread(SyncThemeAndRoleToJs);
+    }
 
-        if (!esArquitecto)
-        {
-            ClientTitleLabel.Text = UserSession.ActiveProject != null
-                ? UserSession.ActiveProject.Nombre
-                : "Sin proyecto";
-            BtnClient3D.Source = _is3DMode ? "ic_client_2d.svg" : "ic_client_3d.svg";
-            BtnClientSugerir.IsVisible = !_is3DMode;
-            if (_is3DMode) CerrarPanelSolicitud();
-            ActualizarSubtituloCliente();
-        }
+    private void ActualizarEncabezadoCliente()
+    {
+        ClientTitleLabel.Text = UserSession.ActiveProject?.Nombre ?? "Sin proyecto";
+        BtnClient3D.Source = _is3DMode ? "ic_client_2d.svg" : "ic_client_3d.svg";
+        BtnClientSugerir.IsVisible = !_is3DMode;
+        if (_is3DMode) CerrarPanelSolicitud();
+        ActualizarSubtituloCliente();
     }
 
     private async Task LoadLocalCadViewerAsync()
     {
         try
         {
-            using var stream = await FileSystem.OpenAppPackageFileAsync("cad_editor.html");
-            using var reader = new StreamReader(stream, Encoding.UTF8);
-            var html = await reader.ReadToEndAsync();
-
-            ViewerWebView.Source = new HtmlWebViewSource { Html = html };
+            ViewerWebView.Source = await CadBridgeService.LoadCadEditorSourceAsync();
         }
         catch (Exception ex)
         {
-            await AlertService.ShowAlertAsync("Error", "No se pudo iniciar el editor CAD: " + ex.Message);
+            await AlertService.ShowAlertAsync("Error", "No se pudo iniciar el visor de planos: " + ex.Message);
         }
     }
 
-    // CLIENTE: recibe archie://zone?... desde el HTML
     private void OnWebViewNavigating(object? sender, WebNavigatingEventArgs e)
     {
         if (string.IsNullOrEmpty(e.Url) ||
@@ -112,7 +93,6 @@ public partial class DesignPage : ContentPage
             return;
 
         e.Cancel = true;
-        if (UserSession.EsArquitecto) return;
 
         try
         {
@@ -131,11 +111,6 @@ public partial class DesignPage : ContentPage
         _isWebViewReady = true;
         SyncThemeAndRoleToJs();
 
-        if (UserSession.EsArquitecto)
-        {
-            UpdateActiveButton(BtnModoLibre);
-        }
-
         if (_pendingBase64Plan != null)
         {
             ViewerWebView.Eval($"if(window.loadDataBase64) window.loadDataBase64('{_pendingBase64Plan}');");
@@ -150,19 +125,15 @@ public partial class DesignPage : ContentPage
     private void SyncThemeAndRoleToJs()
     {
         if (!_isWebViewReady) return;
-        bool isDark = Application.Current?.UserAppTheme == AppTheme.Dark ||
-                      (Application.Current?.UserAppTheme == AppTheme.Unspecified && Application.Current?.RequestedTheme == AppTheme.Dark);
-
-        ViewerWebView.Eval($"if(window.setTheme) window.setTheme({isDark.ToString().ToLowerInvariant()});");
-        ViewerWebView.Eval($"if(window.setReadOnly) window.setReadOnly({(!UserSession.EsArquitecto).ToString().ToLowerInvariant()});");
+        ViewerWebView.Eval($"if(window.setTheme) window.setTheme({UiHelper.IsDarkTheme().ToString().ToLowerInvariant()});");
+        ViewerWebView.Eval("if(window.setReadOnly) window.setReadOnly(true);");
     }
 
     private async Task CargarPlanoProyectoActivoAsync()
     {
         int? projId = UserSession.ActiveProject?.Idproyecto;
         _loadedProjectId = projId;
-
-        if (!UserSession.EsArquitecto) _ = ActualizarVersionClienteAsync(); // CLIENTE
+        _ = ActualizarVersionClienteAsync();
 
         if (projId == null)
         {
@@ -177,7 +148,7 @@ public partial class DesignPage : ContentPage
 
             if (ApiService.EsJsonPlanoValido(planJson))
             {
-                string b64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(planJson!));
+                string b64 = CadBridgeService.ToUtf8Base64(planJson!);
                 if (_isWebViewReady)
                     ViewerWebView.Eval($"if(window.loadDataBase64) window.loadDataBase64('{b64}');");
                 else
@@ -204,288 +175,16 @@ public partial class DesignPage : ContentPage
             return;
         }
         if (Shell.Current != null)
-        {
             await Shell.Current.GoToAsync("//DashboardPage");
-        }
     }
 
     private void OnToggle3DClicked(object? sender, EventArgs e)
     {
-        try { HapticFeedback.Default.Perform(HapticFeedbackType.Click); } catch { }
+        UiHelper.HapticClick();
         _is3DMode = !_is3DMode;
-        BtnToggle3D.Text = _is3DMode ? "2D" : "3D";
-        ActualizarEncabezadoYPermisos();
-
-        if (_is3DMode && UserSession.EsArquitecto)
-        {
-            ContextTitle.Text = "Vista 3D del Modelo";
-            ContextDesc.Text = "Rota con un dedo, haz zoom con dos dedos. Toca 2D arriba para seguir editando.";
-        }
-        else if (!_is3DMode && UserSession.EsArquitecto)
-        {
-            OnModoLibreClicked(null, EventArgs.Empty);
-        }
-
+        ActualizarEncabezadoCliente();
         ViewerWebView.Eval($"if(window.switchCameraMode) window.switchCameraMode({_is3DMode.ToString().ToLowerInvariant()});");
     }
-
-    private void OnModoMoverClicked(object? sender, EventArgs e)
-    {
-        try { HapticFeedback.Default.Perform(HapticFeedbackType.Click); } catch { }
-        ContextTitle.Text = "Mover, Seleccionar y Editar";
-        ContextDesc.Text = "Arrastra un módulo para moverlo, arrastra el fondo para desplazar o toca un muro/espacio para editar o eliminar.";
-        UpdateActiveButton(BtnModoMover);
-        ViewerWebView.Eval("if(window.switchMode) window.switchMode('pan');");
-    }
-
-    private void OnModoLibreClicked(object? sender, EventArgs e)
-    {
-        try { HapticFeedback.Default.Perform(HapticFeedbackType.Click); } catch { }
-        ContextTitle.Text = "Dibujo Libre Inteligente";
-        ContextDesc.Text = "Traza con tu dedo sobre la cuadrícula para rectificar y generar muros automáticamente.";
-        UpdateActiveButton(BtnModoLibre);
-        ViewerWebView.Eval("if(window.switchMode) window.switchMode('freehand');");
-    }
-
-    private void OnModoMurosClicked(object? sender, EventArgs e)
-    {
-        try { HapticFeedback.Default.Perform(HapticFeedbackType.Click); } catch { }
-        ContextTitle.Text = "Muros de Precisión";
-        ContextDesc.Text = "Toca el punto inicial y el punto final del muro para ingresar su longitud exacta en metros.";
-        UpdateActiveButton(BtnModoMuros);
-        ViewerWebView.Eval("if(window.switchMode) window.switchMode('walls');");
-    }
-
-    private void OnToggleOrtoClicked(object? sender, EventArgs e)
-    {
-        try { HapticFeedback.Default.Perform(HapticFeedbackType.Click); } catch { }
-        _isOrthoEnabled = !_isOrthoEnabled;
-        bool isDark = Application.Current?.UserAppTheme == AppTheme.Dark;
-        BtnOrto.BackgroundColor = _isOrthoEnabled
-            ? Color.FromArgb("#0A4174")
-            : (isDark ? Color.FromArgb("#1E1E22") : Color.FromArgb("#FFFFFF"));
-        BtnOrto.Source = _isOrthoEnabled || isDark ? "ic_cad_ortho_white.svg" : "ic_cad_ortho.svg";
-        ViewerWebView.Eval($"if(window.toggleOrtho) window.toggleOrtho({_isOrthoEnabled.ToString().ToLowerInvariant()});");
-    }
-
-    private void OnModoModulosClicked(object? sender, EventArgs e)
-    {
-        try { HapticFeedback.Default.Perform(HapticFeedbackType.Click); } catch { }
-        ContextTitle.Text = "Módulos de Espacios";
-        ContextDesc.Text = "Toca el lienzo para colocar un bloque de ambiente. Luego cámbialo de tamaño o nombre en modo Mover.";
-        UpdateActiveButton(BtnModoModulos);
-        ViewerWebView.Eval("if(window.setModuleType) window.setModuleType('room');");
-    }
-
-    private void OnPuertaClicked(object? sender, EventArgs e)
-    {
-        try { HapticFeedback.Default.Perform(HapticFeedbackType.Click); } catch { }
-        ContextTitle.Text = "Colocar Puerta";
-        ContextDesc.Text = "Toca sobre un muro para insertar y alinear automáticamente una puerta abatible 2D/3D.";
-        UpdateActiveButton(BtnPuerta);
-        ViewerWebView.Eval("if(window.setModuleType) window.setModuleType('door');");
-    }
-
-    private void OnVentanaClicked(object? sender, EventArgs e)
-    {
-        try { HapticFeedback.Default.Perform(HapticFeedbackType.Click); } catch { }
-        ContextTitle.Text = "Colocar Ventana";
-        ContextDesc.Text = "Toca sobre un muro para insertar y alinear automáticamente una ventana acristalada 2D/3D.";
-        UpdateActiveButton(BtnVentana);
-        ViewerWebView.Eval("if(window.setModuleType) window.setModuleType('window');");
-    }
-
-    private async void OnImportarDXFClicked(object? sender, EventArgs e)
-    {
-        try
-        {
-            var customFileType = new FilePickerFileType(new Dictionary<DevicePlatform, IEnumerable<string>>
-            {
-                { DevicePlatform.iOS, new[] { "public.data", "public.content" } },
-                { DevicePlatform.Android, new[] { "*/*" } },
-                { DevicePlatform.WinUI, new[] { ".dxf" } },
-                { DevicePlatform.MacCatalyst, new[] { "public.data" } }
-            });
-
-            var result = await FilePicker.Default.PickAsync(new PickOptions
-            {
-                PickerTitle = "Selecciona un plano CAD (.dxf)",
-                FileTypes = customFileType
-            });
-
-            if (result == null) return;
-
-            if (!result.FileName.EndsWith(".dxf", StringComparison.OrdinalIgnoreCase))
-            {
-                await AlertService.ShowAlertAsync("Formato Inválido", "Por favor selecciona un archivo con extensión .dxf");
-                return;
-            }
-
-            using var stream = await result.OpenReadAsync();
-            using var ms = new MemoryStream();
-            await stream.CopyToAsync(ms);
-            string b64 = Convert.ToBase64String(ms.ToArray());
-
-            ViewerWebView.Eval($"if(window.processDXFBase64) window.processDXFBase64('{b64}');");
-        }
-        catch (Exception ex)
-        {
-            await AlertService.ShowAlertAsync("Error", "No se pudo importar el plano DXF: " + ex.Message);
-        }
-    }
-
-    private void UpdateActiveButton(View activeBtn)
-    {
-        View[] tools = { BtnModoMover, BtnModoLibre, BtnModoMuros, BtnModoModulos, BtnPuerta, BtnVentana };
-        foreach (var btn in tools)
-        {
-            btn.Opacity = 0.55;
-            btn.Scale = 1.0;
-        }
-        activeBtn.Opacity = 1.0;
-        activeBtn.Scale = 1.08;
-    }
-
-    private void OnUndoClicked(object? sender, EventArgs e)
-    {
-        try { HapticFeedback.Default.Perform(HapticFeedbackType.Click); } catch { }
-        ViewerWebView.Eval("if(window.undoLastAction) window.undoLastAction();");
-    }
-
-    private async void OnHistorialClicked(object? sender, EventArgs e)
-    {
-        try { HapticFeedback.Default.Perform(HapticFeedbackType.Click); } catch { }
-        if (UserSession.ActiveProject == null)
-        {
-            await AlertService.ShowAlertAsync("Aviso", "Selecciona primero un proyecto activo desde el Inicio.");
-            return;
-        }
-
-        var versiones = await ApiService.GetVersionesByProyectoAsync(UserSession.ActiveProject.Idproyecto);
-        if (versiones == null || versiones.Count == 0)
-        {
-            await AlertService.ShowAlertAsync("Historial", "Aún no hay versiones guardadas para este proyecto.");
-            return;
-        }
-
-        var ordenadas = versiones.OrderByDescending(v => v.Numeroversion).ToList();
-        var opciones = ordenadas
-            .Select(v => $"Versión {v.Numeroversion}" + (v.Esactual == true ? " (Activa)" : $" - {v.FechaFormateada}"))
-            .ToArray();
-
-        var page = Application.Current?.Windows.FirstOrDefault()?.Page;
-        if (page == null) return;
-
-        string? seleccion = await page.DisplayActionSheetAsync("Historial de Versiones", "Cancelar", null, opciones);
-        if (string.IsNullOrEmpty(seleccion) || seleccion == "Cancelar") return;
-
-        int idx = Array.IndexOf(opciones, seleccion);
-        if (idx < 0 || idx >= ordenadas.Count) return;
-
-        var elegida = ordenadas[idx];
-        string? jsonPlano = elegida.Puntosreferencia;
-
-        if (!ApiService.EsJsonPlanoValido(jsonPlano))
-        {
-            var espacio = await ApiService.GetEspacioFisicoByProyectoAsync(UserSession.ActiveProject.Idproyecto);
-            jsonPlano = espacio?.Puntosreferencia;
-        }
-
-        if (ApiService.EsJsonPlanoValido(jsonPlano))
-        {
-            string b64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(jsonPlano!));
-            ViewerWebView.Eval($"if(window.loadDataBase64) window.loadDataBase64('{b64}');");
-
-            if (UserSession.EsArquitecto && elegida.Esactual != true)
-            {
-                await ApiService.MarcarVersionComoActualAsync(elegida.Idversiondiseno, UserSession.ActiveProject.Idproyecto);
-            }
-
-            // CLIENTE: reflejar la versión que se está viendo
-            if (!UserSession.EsArquitecto)
-            {
-                _versionTexto = $" · v{elegida.Numeroversion}";
-                ActualizarSubtituloCliente();
-            }
-
-            await AlertService.ShowAlertAsync("Versión Cargada", $"Se cargó la Versión {elegida.Numeroversion} en el visor.", "OK");
-        }
-        else
-        {
-            await AlertService.ShowAlertAsync("Aviso", $"La Versión {elegida.Numeroversion} no contiene trazos guardados.");
-        }
-    }
-
-    private async void OnSavePlanClicked(object? sender, EventArgs e)
-    {
-        if (!UserSession.EsArquitecto)
-        {
-            await AlertService.ShowAlertAsync("Acceso Restringido", "Solo el arquitecto puede guardar cambios en el plano.");
-            return;
-        }
-
-        if (UserSession.ActiveProject == null)
-        {
-            await AlertService.ShowAlertAsync("Proyecto Requerido", "Selecciona un proyecto activo en Inicio antes de guardar el plano.");
-            return;
-        }
-
-        try
-        {
-            string? result = await ViewerWebView.EvaluateJavaScriptAsync("window.getExportData()");
-            if (string.IsNullOrWhiteSpace(result) || result == "null")
-            {
-                await AlertService.ShowAlertAsync("Error", "No se pudieron obtener los trazos del plano.");
-                return;
-            }
-
-            string jsonData = DesempaquetarJsonWebView(result);
-            int idProyecto = UserSession.ActiveProject.Idproyecto;
-
-            var (ok, msg, nextVersion) = await ApiService.GuardarPlanoProyectoAsync(idProyecto, jsonData);
-
-            if (ok)
-            {
-                await AlertService.ShowAlertAsync(
-                    "Plano Guardado",
-                    $"El diseño de '{UserSession.ActiveProject.Nombre}' (Versión {nextVersion}) se guardó correctamente.",
-                    "OK");
-            }
-            else
-            {
-                await AlertService.ShowAlertAsync("Error", "No se pudo guardar el plano: " + msg);
-            }
-        }
-        catch (Exception ex)
-        {
-            await AlertService.ShowAlertAsync("Error", "Excepción al guardar: " + ex.Message);
-        }
-    }
-
-    private static string DesempaquetarJsonWebView(string raw)
-    {
-        string jsonData = raw.Trim();
-        try
-        {
-            if (jsonData.StartsWith("\"") && jsonData.EndsWith("\""))
-            {
-                jsonData = JsonSerializer.Deserialize<string>(jsonData) ?? jsonData;
-            }
-            else if (jsonData.Contains("\\\""))
-            {
-                jsonData = jsonData.Replace("\\\"", "\"").Replace("\\\\", "\\");
-            }
-        }
-        catch
-        {
-            jsonData = jsonData.Trim('"').Replace("\\\"", "\"").Replace("\\\\", "\\");
-        }
-        return jsonData;
-    }
-
-    // =====================================================================
-    // CLIENTE
-    // =====================================================================
 
     private void ActualizarSubtituloCliente()
     {
@@ -496,13 +195,13 @@ public partial class DesignPage : ContentPage
 
     private async Task ActualizarVersionClienteAsync()
     {
-        _versionTexto = "";
+        _versionTexto = string.Empty;
         try
         {
             if (UserSession.ActiveProject != null)
             {
                 var versiones = await ApiService.GetVersionesByProyectoAsync(UserSession.ActiveProject.Idproyecto);
-                if (versiones != null && versiones.Count > 0)
+                if (versiones.Count > 0)
                 {
                     var actual = versiones.FirstOrDefault(v => v.Esactual == true)
                                  ?? versiones.OrderByDescending(v => v.Numeroversion).First();
@@ -514,15 +213,33 @@ public partial class DesignPage : ContentPage
         ActualizarSubtituloCliente();
     }
 
-    // La versión (subtítulo) abre el historial, así el cliente no pierde esa función
-    private void OnClientSubtitleTapped(object? sender, EventArgs e)
+    private async void OnClientSubtitleTapped(object? sender, EventArgs e)
     {
         if (_pickMode) return;
-        OnHistorialClicked(null, EventArgs.Empty);
+        await AbrirHistorialVersionesAsync();
+    }
+
+    private async Task AbrirHistorialVersionesAsync()
+    {
+        if (UserSession.ActiveProject == null)
+        {
+            await AlertService.ShowAlertAsync("Aviso", "Selecciona primero un proyecto activo desde Inicio.");
+            return;
+        }
+
+        var (loaded, versionNumber, planBase64) = await CadBridgeService.SelectAndLoadVersionAsync(
+            UserSession.ActiveProject.Idproyecto, markSelectedAsActive: false);
+
+        if (loaded && !string.IsNullOrEmpty(planBase64))
+        {
+            ViewerWebView.Eval($"if(window.loadDataBase64) window.loadDataBase64('{planBase64}');");
+            _versionTexto = $" · v{versionNumber}";
+            ActualizarSubtituloCliente();
+            await AlertService.ShowAlertAsync("Versión Cargada", $"Se cargó la Versión {versionNumber} en el visor.", "OK");
+        }
     }
 
     // ---- Desplegable de proyectos ----
-
     private async void OnProjectSelectorTapped(object? sender, EventArgs e)
     {
         if (ProjectDropdown.IsVisible)
@@ -531,17 +248,15 @@ public partial class DesignPage : ContentPage
             return;
         }
 
-        try { HapticFeedback.Default.Perform(HapticFeedbackType.Click); } catch { }
+        UiHelper.HapticClick();
 
         var proyectos = new List<ProyectoDto>();
         try
         {
-            var vinculados = await ApiService.GetProyectosByClienteAsync(UserSession.Idusuario);
-            if (vinculados != null) proyectos.AddRange(vinculados);
+            proyectos.AddRange(await ApiService.GetProyectosByClienteAsync(UserSession.Idusuario));
         }
         catch { }
 
-        // El proyecto activo (el que ya venía del Inicio) siempre aparece en la lista
         if (UserSession.ActiveProject is ProyectoDto activoActual &&
             !proyectos.Any(p => p.Idproyecto == activoActual.Idproyecto))
         {
@@ -607,6 +322,7 @@ public partial class DesignPage : ContentPage
         ClientBackdrop.IsVisible = true;
         ClientChevron.Rotation = 180;
     }
+
     private async Task SeleccionarProyectoAsync(ProyectoDto proyecto)
     {
         CerrarDropdown();
@@ -627,10 +343,9 @@ public partial class DesignPage : ContentPage
     private void OnDropdownBackdropTapped(object? sender, EventArgs e) => CerrarDropdown();
 
     // ---- Solicitud de cambio ----
-
     private void OnClientSugerirClicked(object? sender, EventArgs e)
     {
-        try { HapticFeedback.Default.Perform(HapticFeedbackType.Click); } catch { }
+        UiHelper.HapticClick();
 
         if (RequestPanel.IsVisible)
         {
@@ -649,8 +364,7 @@ public partial class DesignPage : ContentPage
     private void AbrirPanelSolicitud(string? nombre, string? tipo, string? x, string? y)
     {
         if (_is3DMode) return;
-
-        try { HapticFeedback.Default.Perform(HapticFeedbackType.Click); } catch { }
+        UiHelper.HapticClick();
 
         _zonaNombre = string.IsNullOrWhiteSpace(nombre) ? "Zona del plano" : nombre;
         _zonaTipo = tipo;
@@ -696,7 +410,8 @@ public partial class DesignPage : ContentPage
     {
         try
         {
-            var foto = await MediaPicker.Default.PickPhotoAsync();
+            var fotos = await MediaPicker.Default.PickPhotosAsync(new MediaPickerOptions { Title = "Adjuntar referencia visual" });
+            var foto = fotos?.FirstOrDefault();
             if (foto == null) return;
             _fotoSolicitud = foto;
             BtnRequestPhoto.BackgroundColor = Color.FromArgb("#D3E0FA");
@@ -711,7 +426,7 @@ public partial class DesignPage : ContentPage
     {
         if (_enviando) return;
 
-        string texto = RequestEditor.Text?.Trim() ?? "";
+        string texto = RequestEditor.Text?.Trim() ?? string.Empty;
         if (texto.Length == 0)
         {
             await AlertService.ShowAlertAsync("Solicitud", "Describe el cambio que necesitas antes de enviar.");
@@ -729,13 +444,11 @@ public partial class DesignPage : ContentPage
 
         try
         {
-            // La zona viaja dentro de la descripción para que el arquitecto sepa dónde es el cambio
             string zona = _zonaNombre ?? "General";
             string descripcion = (_zonaX != null && _zonaY != null)
                 ? $"[{zona} · x:{_zonaX} m, y:{_zonaY} m] {texto}"
                 : $"[{zona}] {texto}";
 
-            // Título corto (el mismo largo máximo que usaba el flujo anterior)
             string prefijo = $"[{zona}] ";
             int max = Math.Max(10, 50 - prefijo.Length);
             string resumen = texto.Length > max ? texto[..max] + "…" : texto;
@@ -748,12 +461,21 @@ public partial class DesignPage : ContentPage
                 Descripcion = descripcion
             };
 
-            var (ok, msg, _) = await ApiService.CrearSugerenciaAsync(request);
+            var (ok, msg, creada) = await ApiService.CrearSugerenciaAsync(request);
 
             if (ok)
             {
+                string mensajeExito = "El arquitecto recibirá tu solicitud.";
+                if (_fotoSolicitud != null && creada != null && creada.Idsugerencia > 0)
+                {
+                    var (okFoto, msgFoto, _) = await ApiService.SubirImagenSugerenciaAsync(creada.Idsugerencia, _fotoSolicitud);
+                    mensajeExito = okFoto
+                        ? "El arquitecto recibirá tu solicitud junto con la foto de referencia."
+                        : $"Solicitud enviada, pero la foto no pudo adjuntarse: {msgFoto}";
+                }
+
                 CerrarPanelSolicitud();
-                await AlertService.ShowAlertAsync("Solicitud enviada", "El arquitecto recibirá tu solicitud.", "OK");
+                await AlertService.ShowAlertAsync("Solicitud enviada", mensajeExito, "OK");
             }
             else
             {

@@ -34,6 +34,8 @@ public sealed class SugerenciaItem
     public string Meta { get; }
     public string EstadoKey { get; }      // aprobada | revision | rechazada
     public string EstadoTexto { get; }
+    public string? ImagenUrl => Dto.Imagenurl;
+    public bool TieneImagen => Dto.TieneImagen;
     public bool MostrarAcciones { get; }
     public bool MostrarDivisor { get; set; }
 
@@ -174,6 +176,7 @@ public partial class SuggestionsPage : ContentPage
     private readonly int _idProyecto;
     private int _tab = 0; // 0 = Todas, 1 = En revisión, 2 = Aprobadas
     private bool _cargando = false;
+    private FileResult? _fotoIdeaSeleccionada;
 
     public bool IsArquitecto => UserSession.EsArquitecto;
 
@@ -206,13 +209,7 @@ public partial class SuggestionsPage : ContentPage
         if (Application.Current != null) Application.Current.RequestedThemeChanged -= OnThemeChanged;
     }
 
-    private static bool EsOscuro()
-    {
-        var app = Application.Current;
-        if (app == null) return false;
-        var tema = app.UserAppTheme != AppTheme.Unspecified ? app.UserAppTheme : app.RequestedTheme;
-        return tema == AppTheme.Dark;
-    }
+    private static bool EsOscuro() => UiHelper.IsDarkTheme();
 
     // Los colores del estado se calculan por tema: si cambia, se reconstruyen las filas
     private void OnThemeChanged(object? sender, AppThemeChangedEventArgs e)
@@ -317,12 +314,27 @@ public partial class SuggestionsPage : ContentPage
         await Navigation.PopModalAsync();
     }
 
+    private void OnPreviewSuggestionImageTapped(object? sender, TappedEventArgs e)
+    {
+        if (e.Parameter is not string url || string.IsNullOrWhiteSpace(url)) return;
+        LightboxImage.Source = url;
+        PhotoLightboxOverlay.IsVisible = true;
+    }
+
+    private void OnCloseLightboxTapped(object? sender, TappedEventArgs e)
+    {
+        PhotoLightboxOverlay.IsVisible = false;
+        LightboxImage.Source = null;
+    }
+
     // ---- Hoja "Enviar idea" ----
 
     private async void OnNewSuggestionClicked(object? sender, EventArgs e)
     {
         EntryTitulo.Text = "";
         EntryDesc.Text = "";
+        _fotoIdeaSeleccionada = null;
+        LblAttachIdeaPhoto.Text = "Adjuntar foto de referencia (opcional)";
 
         SheetBackdrop.IsVisible = true;
         SheetBackdrop.InputTransparent = false;
@@ -332,6 +344,15 @@ public partial class SuggestionsPage : ContentPage
         await NewSuggestionSheet.FadeToAsync(1, 250);
     }
 
+    private async void OnPickIdeaPhotoTapped(object? sender, TappedEventArgs e)
+    {
+        var foto = await UiHelper.PickValidatedImageAsync("Adjuntar foto de referencia");
+        if (foto == null) return;
+
+        _fotoIdeaSeleccionada = foto;
+        LblAttachIdeaPhoto.Text = $"Adjunta: {foto.FileName}";
+    }
+
     private async void OnCloseSheetClicked(object? sender, EventArgs e)
     {
         await CloseSheetAsync();
@@ -339,6 +360,7 @@ public partial class SuggestionsPage : ContentPage
 
     private async Task CloseSheetAsync()
     {
+        _fotoIdeaSeleccionada = null;
         SheetBackdrop.InputTransparent = true;
         await Task.WhenAll(
             NewSuggestionSheet.TranslateToAsync(0, 500, 250, Easing.CubicIn),
@@ -368,17 +390,27 @@ public partial class SuggestionsPage : ContentPage
         LoadingIndicator.IsRunning = true;
         LoadingIndicator.IsVisible = true;
         var (success, msg, data) = await ApiService.CrearSugerenciaAsync(req);
-        LoadingIndicator.IsRunning = false;
-        LoadingIndicator.IsVisible = false;
 
         if (success && data != null)
         {
+            if (_fotoIdeaSeleccionada != null && data.Idsugerencia > 0)
+            {
+                var (okImg, _, imgUrl) = await ApiService.SubirImagenSugerenciaAsync(data.Idsugerencia, _fotoIdeaSeleccionada);
+                if (okImg && !string.IsNullOrWhiteSpace(imgUrl))
+                    data.Imagenurl = imgUrl;
+            }
+
+            LoadingIndicator.IsRunning = false;
+            LoadingIndicator.IsVisible = false;
+
             _todas.Insert(0, new SugerenciaItem(data, EsOscuro()));
             AplicarFiltro();
             await CloseSheetAsync();
         }
         else
         {
+            LoadingIndicator.IsRunning = false;
+            LoadingIndicator.IsVisible = false;
             await AlertService.ShowAlertAsync("Error", msg, "OK");
         }
     }

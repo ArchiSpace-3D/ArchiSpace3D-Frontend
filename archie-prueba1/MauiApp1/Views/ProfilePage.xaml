@@ -121,7 +121,7 @@
                 </Grid>
 
                 <!-- Botones -->
-                <Grid x:Name="ProfileActionsGrid" ColumnDefinitions="*,*,Auto" Padding="20,0,20,15" ColumnSpacing="8">
+                <Grid ColumnDefinitions="*,*" Padding="20,0,20,15" ColumnSpacing="8">
                     <Button Grid.Column="0"
                             Text="Editar perfil"
                             BackgroundColor="{AppThemeBinding Light=#F2F2F7, Dark=#2C2C2E}"
@@ -141,21 +141,6 @@
                             FontSize="14"
                             FontAttributes="Bold"
                             Clicked="OnShareProfileClicked"/>
-
-                    <Border x:Name="BtnManageUsers" Grid.Column="2"
-                            BackgroundColor="{AppThemeBinding Light=#F2F2F7, Dark=#2C2C2E}"
-                            StrokeThickness="0"
-                            WidthRequest="36" HeightRequest="36"
-                            IsVisible="False">
-                        <Border.StrokeShape>
-                            <RoundRectangle CornerRadius="10"/>
-                        </Border.StrokeShape>
-                        <Image Source="{AppThemeBinding Light=ic_user_add.svg, Dark=ic_user_add_white.svg}" WidthRequest="18" HeightRequest="18"
-                               HorizontalOptions="Center" VerticalOptions="Center"/>
-                        <Border.GestureRecognizers>
-                            <TapGestureRecognizer Tapped="OnManageUsersClicked"/>
-                        </Border.GestureRecognizers>
-                    </Border>
                 </Grid>
 
                 <!-- ===== TABS ===== -->
@@ -602,53 +587,6 @@
                         HeightRequest="48" CornerRadius="14"
                         FontSize="16" FontAttributes="Bold"
                         Clicked="OnCloseMenuSheetClicked"
-                        Margin="20,10,20,0"/>
-            </Grid>
-        </Border>
-
-        <!-- MODAL CREAR -->
-        <BoxView x:Name="CreateBackdrop" Grid.RowSpan="3"
-                 BackgroundColor="#80000000" Opacity="0" IsVisible="False">
-            <BoxView.GestureRecognizers>
-                <TapGestureRecognizer Tapped="OnCloseCreateSheetTapped"/>
-            </BoxView.GestureRecognizers>
-        </BoxView>
-
-        <Border x:Name="CreateSheetModal" Grid.RowSpan="3"
-                BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C1C1E}"
-                StrokeThickness="0"
-                VerticalOptions="End" HorizontalOptions="Fill"
-                IsVisible="False" Opacity="0" TranslationY="600">
-            <Border.StrokeShape>
-                <RoundRectangle CornerRadius="28,28,0,0"/>
-            </Border.StrokeShape>
-            <Border.Shadow>
-                <Shadow Brush="#000000" Opacity="0.15" Offset="0,-4" Radius="20"/>
-            </Border.Shadow>
-
-            <Grid RowDefinitions="Auto,Auto,*,Auto" Padding="0,0,0,20">
-
-                <Grid Grid.Row="0" Padding="20,20,20,10">
-                    <Label Text="Acciones Rápidas"
-                           FontSize="18" FontAttributes="Bold"
-                           TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}"
-                           HorizontalOptions="Center"/>
-                </Grid>
-
-                <BoxView Grid.Row="1" HeightRequest="1"
-                         BackgroundColor="{AppThemeBinding Light=#E5E5EA, Dark=#38383A}"/>
-
-                <ScrollView Grid.Row="2" VerticalScrollBarVisibility="Never">
-                    <VerticalStackLayout x:Name="CreateItemsStack" Spacing="0" Padding="0,10,0,10"/>
-                </ScrollView>
-
-                <Button Grid.Row="3"
-                        Text="Cerrar"
-                        BackgroundColor="{AppThemeBinding Light=#F2F2F7, Dark=#2C2C2E}"
-                        TextColor="#007AFF"
-                        HeightRequest="48" CornerRadius="14"
-                        FontSize="16" FontAttributes="Bold"
-                        Clicked="OnCloseCreateSheetClicked"
                         Margin="20,10,20,0"/>
             </Grid>
         </Border>

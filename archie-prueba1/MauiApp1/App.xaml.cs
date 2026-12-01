@@ -10,8 +10,28 @@ namespace MauiApp1
             bool isDark = Preferences.Get("dark_mode", false);
             UserAppTheme = isDark ? AppTheme.Dark : AppTheme.Light;
 
+            ApiService.SessionExpired += OnSessionExpired;
             _ = SupabaseService.InitializeAsync();
         }
+
+        private static async void OnSessionExpired()
+        {
+            var currentPage = Current?.Windows.FirstOrDefault()?.Page;
+            if (currentPage is LoginPage) return;
+
+            await UserSession.ClearSession();
+            SetRootPage(new LoginPage());
+            await AlertService.ShowAlertAsync(
+                "Sesión expirada",
+                "Tu sesión ha caducado por seguridad. Inicia sesión nuevamente para continuar.",
+                "Entendido");
+        }
+
+        public static Page CreateShellForCurrentRole() =>
+            UserSession.EsArquitecto ? new ArchitectShell() : new AppShell();
+
+        public static string HomeRoute =>
+            UserSession.EsArquitecto ? "//ArchitectDashboardPage" : "//DashboardPage";
 
         protected override Window CreateWindow(IActivationState? activationState)
         {
@@ -22,6 +42,7 @@ namespace MauiApp1
                 bool hasSession = await UserSession.LoadSessionAsync();
                 if (hasSession)
                 {
+                    ApiService.ResetSessionExpiryGuard();
                     var usuario = await ApiService.GetUsuarioByIdAsync(UserSession.Idusuario);
                     if (usuario is null || !usuario.Activo)
                     {
@@ -35,7 +56,7 @@ namespace MauiApp1
                     MainThread.BeginInvokeOnMainThread(() =>
                     {
                         _ = FirebasePushService.InicializarYRegistrarAsync();
-                        window.Page = new AppShell();
+                        window.Page = CreateShellForCurrentRole();
                     });
                 }
             });
@@ -45,9 +66,10 @@ namespace MauiApp1
 
         public static void SetRootPage(Page page)
         {
-            if (Current?.Windows.Count > 0)
+            var window = Current?.Windows.FirstOrDefault();
+            if (window != null)
             {
-                Current.Windows[0].Page = page;
+                window.Page = page;
             }
         }
     }

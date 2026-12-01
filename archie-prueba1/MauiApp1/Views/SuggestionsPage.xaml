@@ -144,6 +144,21 @@
                                                    FontSize="13" LineHeight="1.2"
                                                    TextColor="{AppThemeBinding Light=#434750, Dark=#C3C6D1}"/>
 
+                                            <Border IsVisible="{Binding TieneImagen}"
+                                                    StrokeThickness="0"
+                                                    HeightRequest="130"
+                                                    Margin="0,6,0,2"
+                                                    BackgroundColor="{AppThemeBinding Light=#EEEDF3, Dark=#282A2E}">
+                                                <Border.StrokeShape>
+                                                    <RoundRectangle CornerRadius="12"/>
+                                                </Border.StrokeShape>
+                                                <Border.GestureRecognizers>
+                                                    <TapGestureRecognizer Tapped="OnPreviewSuggestionImageTapped" CommandParameter="{Binding ImagenUrl}"/>
+                                                </Border.GestureRecognizers>
+                                                <Image Source="{Binding ImagenUrl}" Aspect="AspectFill"
+                                                       HorizontalOptions="Fill" VerticalOptions="Fill"/>
+                                            </Border>
+
                                             <Label Text="{Binding Meta}"
                                                    FontSize="11" FontAttributes="Bold"
                                                    TextColor="{AppThemeBinding Light=#1A1C20, Dark=#E2E2E8}"/>
@@ -273,6 +288,27 @@
                             FontSize="14" Margin="14,8"/>
                 </Border>
 
+                <Border x:Name="BtnAttachIdeaPhoto"
+                        StrokeThickness="1"
+                        Stroke="{AppThemeBinding Light=#C3C6D1, Dark=#434750}"
+                        BackgroundColor="{AppThemeBinding Light=#F3F3F9, Dark=#1A1C20}"
+                        HeightRequest="44" Padding="14,0">
+                    <Border.StrokeShape>
+                        <RoundRectangle CornerRadius="12"/>
+                    </Border.StrokeShape>
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnPickIdeaPhotoTapped"/>
+                    </Border.GestureRecognizers>
+                    <HorizontalStackLayout Spacing="10" VerticalOptions="Center">
+                        <Image Source="{AppThemeBinding Light=ic_client_camera.svg, Dark=ic_client_camera_white.svg}"
+                               WidthRequest="18" HeightRequest="18" VerticalOptions="Center"/>
+                        <Label x:Name="LblAttachIdeaPhoto"
+                               Text="Adjuntar foto de referencia (opcional)"
+                               FontSize="13" LineBreakMode="TailTruncation" VerticalOptions="Center"
+                               TextColor="{AppThemeBinding Light=#434750, Dark=#C3C6D1}"/>
+                    </HorizontalStackLayout>
+                </Border>
+
                 <Button Text="Enviar"
                         ImageSource="{AppThemeBinding Light=ms_arrow_forward.svg, Dark=ms_arrow_forward_dark.svg}"
                         ContentLayout="Right,6"
@@ -282,5 +318,25 @@
                         Clicked="OnSubmitSuggestionClicked"/>
             </VerticalStackLayout>
         </Border>
+
+        <!-- ===== Lightbox foto de referencia ===== -->
+        <Grid x:Name="PhotoLightboxOverlay" Grid.Row="0" Grid.RowSpan="4"
+              BackgroundColor="#E6000000" IsVisible="False" Padding="20">
+            <Grid.GestureRecognizers>
+                <TapGestureRecognizer Tapped="OnCloseLightboxTapped"/>
+            </Grid.GestureRecognizers>
+            <Image x:Name="LightboxImage" Aspect="AspectFit"
+                   HorizontalOptions="Fill" VerticalOptions="Fill"/>
+            <Border WidthRequest="38" HeightRequest="38" StrokeThickness="0"
+                    BackgroundColor="#CC1C1C1E" HorizontalOptions="End" VerticalOptions="Start"
+                    Margin="0,36,0,0">
+                <Border.StrokeShape><Ellipse/></Border.StrokeShape>
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnCloseLightboxTapped"/>
+                </Border.GestureRecognizers>
+                <Image Source="ic_close_white.svg" WidthRequest="14" HeightRequest="14"
+                       HorizontalOptions="Center" VerticalOptions="Center"/>
+            </Border>
+        </Grid>
     </Grid>
 </ContentPage>

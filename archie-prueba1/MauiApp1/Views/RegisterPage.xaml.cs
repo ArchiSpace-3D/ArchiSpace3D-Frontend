@@ -66,7 +66,7 @@ namespace MauiApp1.Views
         private void OnToggleRegPasswordVisibility(object? sender, EventArgs e)
         {
             RegPasswordEntry.IsPassword = !RegPasswordEntry.IsPassword;
-            bool isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
+            bool isDark = UiHelper.IsDarkTheme();
             RegPasswordToggleIcon.Source = RegPasswordEntry.IsPassword
                 ? (isDark ? "ic_eye_off_white.svg" : "ic_eye_off.svg")
                 : (isDark ? "ic_eye_on_white.svg" : "ic_eye_on.svg");
@@ -118,7 +118,7 @@ namespace MauiApp1.Views
                     Rol = rol
                 };
 
-                var (regOk, regMsg) = await ApiService.RegistrarUsuarioAsync(UserSession.BaseUrl, nuevoUsuario);
+                var (regOk, regMsg) = await ApiService.RegistrarUsuarioAsync(nuevoUsuario);
                 if (!regOk)
                 {
                     await AlertService.ShowAlertAsync("No se pudo registrar", regMsg, "Cerrar");
@@ -126,12 +126,12 @@ namespace MauiApp1.Views
                 }
 
                 // Iniciar sesión automáticamente tras el registro exitoso
-                var (loginOk, _, loginData) = await ApiService.LoginAsync(UserSession.BaseUrl, email, password);
+                var (loginOk, _, loginData) = await ApiService.LoginAsync(email, password);
                 if (loginOk && loginData != null)
                 {
                     _ = SignalRService.ConnectAsync();
                     _ = FirebasePushService.InicializarYRegistrarAsync();
-                    Application.Current!.Windows[0].Page = new AppShell();
+                    App.SetRootPage(App.CreateShellForCurrentRole());
                     return;
                 }
 

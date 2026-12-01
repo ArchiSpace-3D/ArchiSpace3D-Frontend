@@ -66,7 +66,7 @@ public partial class MeasurementsPage : ContentPage
             await Navigation.PopModalAsync();
             return;
         }
-        await Shell.Current.GoToAsync("//DashboardPage");
+        await Shell.Current.GoToAsync(App.HomeRoute);
     }
 
     private async void OnRefreshTapped(object? sender, TappedEventArgs e)

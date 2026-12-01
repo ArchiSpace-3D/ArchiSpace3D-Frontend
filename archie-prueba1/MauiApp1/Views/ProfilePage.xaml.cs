@@ -1,15 +1,6 @@
-using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.IO;
-using System.Linq;
-using System.Threading.Tasks;
 using MauiApp1.Models;
 using MauiApp1.Services;
-using Microsoft.Maui.ApplicationModel.DataTransfer;
-using Microsoft.Maui.Controls;
-using Microsoft.Maui.Media;
-using Microsoft.Maui.Storage;
 
 namespace MauiApp1.Views;
 
@@ -34,14 +25,6 @@ public partial class ProfilePage : ContentPage
     {
         base.OnAppearing();
 
-        bool esArquitecto = UserSession.EsArquitecto;
-        BtnManageUsers.IsVisible = esArquitecto;
-        ProfileActionsGrid.ColumnDefinitions.Clear();
-        ProfileActionsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Star });
-        ProfileActionsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Star });
-        if (esArquitecto)
-            ProfileActionsGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
         SetTab(_currentTab);
         CargarDatosUsuarioUI();
         await CargarDatosAsync();
@@ -54,18 +37,13 @@ public partial class ProfilePage : ContentPage
 
     private void CargarDatosUsuarioUI()
     {
-        string nombreCompleto = string.IsNullOrWhiteSpace(UserSession.Apellido)
-            ? UserSession.Nombre
-            : $"{UserSession.Nombre} {UserSession.Apellido}";
-
-        NombreUsuarioLabel.Text = string.IsNullOrWhiteSpace(nombreCompleto) ? "Usuario" : nombreCompleto;
+        NombreUsuarioLabel.Text = UserSession.NombreCompleto;
         EmailUsuarioLabel.Text = UserSession.Email;
-        RolBadgeLabel.Text = UserSession.EsArquitecto ? "Arquitecto" : "Cliente";
+        RolBadgeLabel.Text = "Cliente";
 
-        string inicial = !string.IsNullOrEmpty(UserSession.Nombre)
-            ? UserSession.Nombre.Substring(0, 1).ToUpperInvariant()
-            : "U";
-        AvatarInitialsLabel.Text = inicial;
+        AvatarInitialsLabel.Text = !string.IsNullOrEmpty(UserSession.Nombre)
+            ? UserSession.Nombre[..1].ToUpperInvariant()
+            : "C";
 
         if (!string.IsNullOrEmpty(UserSession.Avatarurl))
         {
@@ -84,58 +62,29 @@ public partial class ProfilePage : ContentPage
     {
         try
         {
-            bool esArquitecto = UserSession.EsArquitecto;
-
-            var proyectos = esArquitecto
-                ? await ApiService.GetProyectosByArquitectoAsync(UserSession.Idusuario)
-                : await ApiService.GetProyectosByClienteAsync(UserSession.Idusuario);
+            var proyectos = await ApiService.GetProyectosByClienteAsync(UserSession.Idusuario);
 
             _proyectos.Clear();
             foreach (var p in proyectos) _proyectos.Add(p);
 
-            // Salas = proyectos con código de sala activa
             _salas.Clear();
-            foreach (var p in proyectos.Where(x => !string.IsNullOrWhiteSpace(x.Codigosalaactiva)))
+            foreach (var p in proyectos.Where(x => x.TieneSala))
                 _salas.Add(p);
 
-            // Mediciones y Sugerencias de todos los proyectos del usuario
+            var activity = await StudioDataService.EnrichProjectsActivityAsync(proyectos, architectSummaryStyle: false);
+
             _mediciones.Clear();
+            foreach (var m in activity.Mediciones) _mediciones.Add(m);
+
             _sugerencias.Clear();
+            foreach (var s in activity.Sugerencias) _sugerencias.Add(s);
 
-            foreach (var proyecto in proyectos)
-            {
-                var medsTask = ApiService.GetMedicionesByProyectoAsync(proyecto.Idproyecto);
-                var sugsTask = ApiService.GetSugerenciasByProyectoAsync(proyecto.Idproyecto);
-                await Task.WhenAll(medsTask, sugsTask);
-
-                if (medsTask.Result != null)
-                {
-                    foreach (var m in medsTask.Result)
-                        _mediciones.Add(m);
-                }
-
-                if (sugsTask.Result != null)
-                {
-                    foreach (var s in sugsTask.Result)
-                        _sugerencias.Add(s);
-                }
-            }
-
-            // Stats
             LblStat1Value.Text = _proyectos.Count.ToString();
-            LblStat1Title.Text = "Proyectos";
             LblStat2Value.Text = _salas.Count.ToString();
-            LblStat2Title.Text = "Salas";
             LblStat3Value.Text = _mediciones.Count.ToString();
-            LblStat3Title.Text = "Mediciones";
 
-            LblEmptySugerencias.Text = esArquitecto
-                ? "Tus clientes aún no han enviado sugerencias"
-                : "Aún no has enviado sugerencias en tus proyectos";
-
-            LblEmptySalas.Text = esArquitecto
-                ? "Activa una sala desde Inicio para generar el código de cliente"
-                : "Los proyectos con sala activa aparecerán aquí";
+            LblEmptySugerencias.Text = "Aún no has enviado sugerencias en tus proyectos";
+            LblEmptySalas.Text = "Los proyectos con sala activa aparecerán aquí";
         }
         catch (Exception ex)
         {
@@ -150,7 +99,7 @@ public partial class ProfilePage : ContentPage
     private void SetTab(int tab)
     {
         _currentTab = tab;
-        bool isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
+        bool isDark = UiHelper.IsDarkTheme();
 
         SuggestionsListCollectionView.IsVisible = tab == 1;
         MeasurementsListCollectionView.IsVisible = tab == 2;
@@ -171,7 +120,6 @@ public partial class ProfilePage : ContentPage
         Tab3Underline.IsVisible = tab == 3;
     }
 
-    // ====================== COPIAR CÓDIGO DE SALA ======================
     private async void OnCopyRoomCodeTapped(object? sender, TappedEventArgs e)
     {
         if (e.Parameter is not ProyectoDto proyecto) return;
@@ -189,110 +137,51 @@ public partial class ProfilePage : ContentPage
     private async void OnOpenMenuSheetClicked(object? sender, TappedEventArgs e)
     {
         BuildMenuItems();
-        MenuBackdrop.IsVisible = true;
-        await MenuBackdrop.FadeToAsync(1, 200);
-        MenuSheetModal.IsVisible = true;
-        await Task.WhenAll(
-            MenuSheetModal.FadeToAsync(1, 250),
-            MenuSheetModal.TranslateToAsync(0, 0, 300, Easing.CubicOut)
-        );
+        await UiHelper.OpenSheetAsync(MenuBackdrop, MenuSheetModal);
     }
 
-    private async void OnCloseMenuSheetClicked(object? sender, EventArgs e) => await CloseMenuSheetAsync();
-    private async void OnCloseMenuSheetTapped(object? sender, TappedEventArgs e) => await CloseMenuSheetAsync();
+    private async void OnCloseMenuSheetClicked(object? sender, EventArgs e) =>
+        await UiHelper.CloseSheetAsync(MenuBackdrop, MenuSheetModal, 600);
 
-    private async Task CloseMenuSheetAsync()
-    {
-        await Task.WhenAll(
-            MenuSheetModal.FadeToAsync(0, 200),
-            MenuSheetModal.TranslateToAsync(0, 600, 250, Easing.CubicIn)
-        );
-        MenuSheetModal.IsVisible = false;
-        await MenuBackdrop.FadeToAsync(0, 200);
-        MenuBackdrop.IsVisible = false;
-    }
+    private async void OnCloseMenuSheetTapped(object? sender, TappedEventArgs e) =>
+        await UiHelper.CloseSheetAsync(MenuBackdrop, MenuSheetModal, 600);
 
     private void BuildMenuItems()
     {
         MenuItemsStack.Children.Clear();
-        bool isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
-        var items = new List<MenuItemModel>();
+        bool isDark = UiHelper.IsDarkTheme();
 
-        items.Add(new MenuItemModel
+        var items = new List<(string Icon, string Text, Func<Task> Action, bool IsDanger)>
         {
-            Icon = isDark ? "ic_edit_white.svg" : "ic_edit.svg",
-            Text = "Editar perfil",
-            Action = () => { OnEditProfileClicked(null, EventArgs.Empty); return Task.CompletedTask; }
-        });
-
-        items.Add(new MenuItemModel
-        {
-            Icon = isDark ? "ic_sun.svg" : "ic_moon_dark.svg",
-            Text = isDark ? "Cambiar a modo claro" : "Cambiar a modo oscuro",
-            Action = () =>
-            {
-                bool nuevoOscuro = !isDark;
-                Preferences.Default.Set("dark_mode", nuevoOscuro);
-                if (Application.Current != null)
+            (isDark ? "ic_edit_white.svg" : "ic_edit.svg", "Editar perfil",
+                () => { OnEditProfileClicked(null, EventArgs.Empty); return Task.CompletedTask; }, false),
+            (isDark ? "ic_sun.svg" : "ic_moon_dark.svg", isDark ? "Cambiar a modo claro" : "Cambiar a modo oscuro",
+                () =>
                 {
-                    Application.Current.UserAppTheme = nuevoOscuro ? AppTheme.Dark : AppTheme.Light;
-                }
-                SetTab(_currentTab);
-                return Task.CompletedTask;
-            }
-        });
-
-        if (UserSession.EsArquitecto)
-        {
-            items.Add(new MenuItemModel
-            {
-                Icon = isDark ? "ic_ruler_white.svg" : "ic_ruler.svg",
-                Text = "Mediciones AR",
-                Action = () => Shell.Current.GoToAsync("//MeasureARPage")
-            });
-
-            items.Add(new MenuItemModel
-            {
-                Icon = "ic_users.svg",
-                Text = "Gestionar clientes",
-                Action = () => Navigation.PushModalAsync(new AdminUsersPage())
-            });
-        }
-        else
-        {
-            items.Add(new MenuItemModel
-            {
-                Icon = isDark ? "ic_ruler_white.svg" : "ic_ruler.svg",
-                Text = "Mediciones del proyecto",
-                Action = () => Shell.Current.GoToAsync("//MeasureARPage")
-            });
-        }
-
-        items.Add(new MenuItemModel
-        {
-            Icon = "ic_logout.svg",
-            Text = "Cerrar sesión",
-            Action = async () =>
+                    UiHelper.SetAppDarkMode(!isDark);
+                    SetTab(_currentTab);
+                    return Task.CompletedTask;
+                }, false),
+            (isDark ? "ic_ruler_white.svg" : "ic_ruler.svg", "Mediciones del proyecto",
+                () => Shell.Current.GoToAsync("//MeasureARPage"), false),
+            ("ic_logout.svg", "Cerrar sesión", async () =>
             {
                 bool confirm = await AlertService.ShowAlertAsync("Cerrar Sesión", "¿Deseas cerrar tu sesión actual?", "Salir", "Cancelar");
                 if (confirm)
                 {
                     await UserSession.ClearSession();
-                    Application.Current!.Windows[0].Page = new LoginPage();
+                    App.SetRootPage(new LoginPage());
                 }
-            }
-        });
+            }, true)
+        };
 
         foreach (var item in items)
-        {
-            bool isLogout = item.Text == "Cerrar sesión";
-            MenuItemsStack.Children.Add(BuildMenuItem(item.Icon, item.Text, item.Action, isLogout));
-        }
+            MenuItemsStack.Children.Add(BuildMenuItem(item.Icon, item.Text, item.Action, item.IsDanger));
     }
 
-    private View BuildMenuItem(string icon, string text, Func<Task> action, bool isDanger = false)
+    private View BuildMenuItem(string icon, string text, Func<Task> action, bool isDanger)
     {
-        bool isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
+        bool isDark = UiHelper.IsDarkTheme();
         var row = new Grid
         {
             ColumnDefinitions = new ColumnDefinitionCollection
@@ -320,115 +209,11 @@ public partial class ProfilePage : ContentPage
 
         var border = new Border { BackgroundColor = Colors.Transparent, StrokeThickness = 0, Content = row };
         var tap = new TapGestureRecognizer();
-        tap.Tapped += async (s, ev) => { await CloseMenuSheetAsync(); await action(); };
-        border.GestureRecognizers.Add(tap);
-        return border;
-    }
-
-    // ====================== CREAR ======================
-    private async void OnOpenCreateSheetClicked(object? sender, TappedEventArgs e)
-    {
-        BuildCreateItems();
-        CreateBackdrop.IsVisible = true;
-        await CreateBackdrop.FadeToAsync(1, 200);
-        CreateSheetModal.IsVisible = true;
-        await Task.WhenAll(
-            CreateSheetModal.FadeToAsync(1, 250),
-            CreateSheetModal.TranslateToAsync(0, 0, 300, Easing.CubicOut)
-        );
-    }
-
-    private async void OnCloseCreateSheetClicked(object? sender, EventArgs e) => await CloseCreateSheetAsync();
-    private async void OnCloseCreateSheetTapped(object? sender, TappedEventArgs e) => await CloseCreateSheetAsync();
-
-    private async Task CloseCreateSheetAsync()
-    {
-        await Task.WhenAll(
-            CreateSheetModal.FadeToAsync(0, 200),
-            CreateSheetModal.TranslateToAsync(0, 600, 250, Easing.CubicIn)
-        );
-        CreateSheetModal.IsVisible = false;
-        await CreateBackdrop.FadeToAsync(0, 200);
-        CreateBackdrop.IsVisible = false;
-    }
-
-    private void BuildCreateItems()
-    {
-        CreateItemsStack.Children.Clear();
-        bool isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
-        var items = new List<MenuItemModel>();
-
-        if (UserSession.EsArquitecto)
+        tap.Tapped += async (_, _) =>
         {
-            items.Add(new MenuItemModel
-            {
-                Icon = isDark ? "nav_layers_white.svg" : "nav_layers.svg",
-                Text = "Proyectos y salas",
-                Action = () => Shell.Current.GoToAsync("//DashboardPage")
-            });
-        }
-        else
-        {
-            items.Add(new MenuItemModel
-            {
-                Icon = isDark ? "ic_link_white.svg" : "ic_link.svg",
-                Text = "Unirse con código",
-                Action = () => Shell.Current.GoToAsync("//DashboardPage")
-            });
-        }
-
-        items.Add(new MenuItemModel
-        {
-            Icon = isDark ? "ic_ruler_white.svg" : "ic_ruler.svg",
-            Text = "Medir con AR",
-            Action = () => Shell.Current.GoToAsync("//MeasureARPage")
-        });
-        items.Add(new MenuItemModel
-        {
-            Icon = "ic_palette.svg",
-            Text = "Plano CAD 2D / 3D",
-            Action = () => Shell.Current.GoToAsync("//DesignPage")
-        });
-        items.Add(new MenuItemModel
-        {
-            Icon = isDark ? "ic_edit_white.svg" : "ic_edit.svg",
-            Text = "Editar perfil",
-            Action = () => { OnEditProfileClicked(null, EventArgs.Empty); return Task.CompletedTask; }
-        });
-
-        foreach (var item in items)
-            CreateItemsStack.Children.Add(BuildSheetItem(item.Icon, item.Text, item.Action));
-    }
-
-    private View BuildSheetItem(string icon, string text, Func<Task> action)
-    {
-        bool isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
-        var row = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitionCollection
-            {
-                new ColumnDefinition { Width = GridLength.Auto },
-                new ColumnDefinition { Width = GridLength.Star }
-            },
-            Padding = new Thickness(20, 14),
-            ColumnSpacing = 16
+            await UiHelper.CloseSheetAsync(MenuBackdrop, MenuSheetModal, 600);
+            await action();
         };
-
-        row.Children.Add(new Image { Source = icon, WidthRequest = 22, HeightRequest = 22, VerticalOptions = LayoutOptions.Center });
-
-        var label = new Label
-        {
-            Text = text,
-            FontSize = 15,
-            VerticalOptions = LayoutOptions.Center,
-            TextColor = Color.FromArgb(isDark ? "#FFFFFF" : "#000000")
-        };
-        Grid.SetColumn(label, 1);
-        row.Children.Add(label);
-
-        var border = new Border { BackgroundColor = Colors.Transparent, StrokeThickness = 0, Content = row };
-        var tap = new TapGestureRecognizer();
-        tap.Tapped += async (s, ev) => { await CloseCreateSheetAsync(); await action(); };
         border.GestureRecognizers.Add(tap);
         return border;
     }
@@ -443,107 +228,47 @@ public partial class ProfilePage : ContentPage
         EditDocumentoEntry.Text = UserSession.Numerodocumento;
         EditNuevaContrasenaEntry.Text = string.Empty;
 
-        EditProfileBackdrop.IsVisible = true;
-        await EditProfileBackdrop.FadeToAsync(1, 200);
-        EditProfileSheetModal.IsVisible = true;
-        await Task.WhenAll(
-            EditProfileSheetModal.FadeToAsync(1, 250),
-            EditProfileSheetModal.TranslateToAsync(0, 0, 300, Easing.CubicOut)
-        );
+        await UiHelper.OpenSheetAsync(EditProfileBackdrop, EditProfileSheetModal);
     }
 
-    private async void OnCloseEditProfileSheetClicked(object? sender, EventArgs e) => await CloseEditProfileSheetAsync();
-    private async void OnCloseEditProfileSheetTapped(object? sender, TappedEventArgs e) => await CloseEditProfileSheetAsync();
+    private async void OnCloseEditProfileSheetClicked(object? sender, EventArgs e) =>
+        await UiHelper.CloseSheetAsync(EditProfileBackdrop, EditProfileSheetModal, 800);
 
-    private async Task CloseEditProfileSheetAsync()
-    {
-        await Task.WhenAll(
-            EditProfileSheetModal.FadeToAsync(0, 200),
-            EditProfileSheetModal.TranslateToAsync(0, 800, 250, Easing.CubicIn)
-        );
-        EditProfileSheetModal.IsVisible = false;
-        await EditProfileBackdrop.FadeToAsync(0, 200);
-        EditProfileBackdrop.IsVisible = false;
-    }
+    private async void OnCloseEditProfileSheetTapped(object? sender, TappedEventArgs e) =>
+        await UiHelper.CloseSheetAsync(EditProfileBackdrop, EditProfileSheetModal, 800);
 
     private async void OnSubmitEditProfileClicked(object? sender, EventArgs e) => await SubmitEditProfileAsync();
     private async void OnSubmitEditProfileTapped(object? sender, TappedEventArgs e) => await SubmitEditProfileAsync();
 
     private async Task SubmitEditProfileAsync()
     {
-        string nombre = EditNombreEntry.Text?.Trim() ?? string.Empty;
-        if (string.IsNullOrWhiteSpace(nombre))
+        var (ok, msg) = await StudioDataService.ActualizarPerfilActualAsync(
+            EditNombreEntry.Text ?? string.Empty,
+            EditApellidoEntry.Text,
+            EditTelefonoEntry.Text,
+            EditDireccionEntry.Text,
+            EditDocumentoEntry.Text,
+            EditNuevaContrasenaEntry.Text);
+
+        if (ok)
         {
-            await AlertService.ShowAlertAsync("Nombre requerido", "El nombre no puede estar vacío.", "Entendido");
-            return;
-        }
-
-        string? nuevaPass = string.IsNullOrWhiteSpace(EditNuevaContrasenaEntry.Text)
-            ? null
-            : EditNuevaContrasenaEntry.Text.Trim();
-
-        if (nuevaPass != null && nuevaPass.Length < 6)
-        {
-            await AlertService.ShowAlertAsync("Contraseña corta", "La nueva contraseña debe tener al menos 6 caracteres.", "Entendido");
-            return;
-        }
-
-        var req = new ActualizarUsuarioRequest
-        {
-            Idusuario = UserSession.Idusuario,
-            Nombre = nombre,
-            Apellido = EditApellidoEntry.Text?.Trim() ?? string.Empty,
-            Email = UserSession.Email ?? string.Empty,
-            Contrasena = nuevaPass,
-            Rol = UserSession.Rol ?? "Cliente",
-            Telefono = string.IsNullOrWhiteSpace(EditTelefonoEntry.Text) ? null : EditTelefonoEntry.Text.Trim(),
-            Direccion = string.IsNullOrWhiteSpace(EditDireccionEntry.Text) ? null : EditDireccionEntry.Text.Trim(),
-            Tipodocumento = UserSession.Tipodocumento,
-            Numerodocumento = string.IsNullOrWhiteSpace(EditDocumentoEntry.Text) ? null : EditDocumentoEntry.Text.Trim(),
-            Avatarurl = UserSession.Avatarurl
-        };
-
-        var res = await ApiService.ActualizarUsuarioAsync(UserSession.Idusuario, req);
-        if (res.Success)
-        {
-            UserSession.Nombre = req.Nombre;
-            UserSession.Apellido = req.Apellido;
-            UserSession.Telefono = req.Telefono;
-            UserSession.Direccion = req.Direccion;
-            UserSession.Numerodocumento = req.Numerodocumento;
-            await UserSession.PersistCurrentFieldsAsync();
-
             CargarDatosUsuarioUI();
-            await CloseEditProfileSheetAsync();
-            await ShowToastAsync("Perfil actualizado");
+            await UiHelper.CloseSheetAsync(EditProfileBackdrop, EditProfileSheetModal, 800);
+            await ShowToastAsync(msg);
         }
         else
         {
-            await AlertService.ShowAlertAsync("Error", res.Message, "OK");
+            await AlertService.ShowAlertAsync("Aviso", msg, "OK");
         }
     }
 
-    // ====================== SUBIR AVATAR ======================
     private async void OnUploadProfilePictureClicked(object? sender, TappedEventArgs e)
     {
         try
         {
-            var photos = await MediaPicker.Default.PickPhotosAsync(new MediaPickerOptions { Title = "Selecciona una foto de perfil" });
-            var photo = photos?.FirstOrDefault();
-            if (photo == null) return;
+            var (ok, cancelled, msg) = await StudioDataService.SubirAvatarActualAsync(ProfileImage, AvatarInitialsLabel);
+            if (cancelled) return;
 
-            AvatarInitialsLabel.IsVisible = false;
-            ProfileImage.IsVisible = true;
-
-            using (var streamForUi = await photo.OpenReadAsync())
-            {
-                var memoryStreamUi = new MemoryStream();
-                await streamForUi.CopyToAsync(memoryStreamUi);
-                memoryStreamUi.Position = 0;
-                ProfileImage.Source = ImageSource.FromStream(() => memoryStreamUi);
-            }
-
-            var (ok, msg) = await ApiService.SubirAvatarUsuarioAsync(UserSession.Idusuario, photo);
             if (ok)
             {
                 CargarDatosUsuarioUI();
@@ -565,24 +290,10 @@ public partial class ProfilePage : ContentPage
         await Share.Default.RequestAsync(new ShareTextRequest
         {
             Title = "Compartir perfil",
-            Text = $"Perfil ArchiSpace: {UserSession.Nombre} {UserSession.Apellido} ({UserSession.Email})"
+            Text = $"Perfil ArchiSpace: {UserSession.NombreCompleto} ({UserSession.Email})"
         });
     }
 
-    private async void OnManageUsersClicked(object? sender, TappedEventArgs e)
-    {
-        if (!UserSession.EsArquitecto) return;
-        await Navigation.PushModalAsync(new AdminUsersPage());
-    }
-
-    // ====================== TOAST ======================
     private Task ShowToastAsync(string message) =>
         UiHelper.ShowToastAsync(AppleToast, AppleToastMessage, message);
-
-    private class MenuItemModel
-    {
-        public string Icon { get; set; } = string.Empty;
-        public string Text { get; set; } = string.Empty;
-        public Func<Task> Action { get; set; } = () => Task.CompletedTask;
-    }
 }

@@ -1,0 +1,336 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:MauiApp1.Controls"
+             x:Class="MauiApp1.Views.Architect.ArchitectProfilePage"
+             NavigationPage.HasNavigationBar="False"
+             BackgroundColor="{AppThemeBinding Light=#F2F2F7, Dark=#000000}">
+
+    <Grid RowDefinitions="*,Auto">
+
+        <ScrollView Grid.Row="0" x:Name="MainScroll" Opacity="0" TranslationY="18" VerticalScrollBarVisibility="Never">
+            <VerticalStackLayout Spacing="20" Padding="20,46,20,115">
+
+                <!-- LARGE TITLE -->
+                <VerticalStackLayout Spacing="2">
+                    <Label Text="CONFIGURACIÓN" FontSize="11" FontAttributes="Bold" CharacterSpacing="1.2"
+                           TextColor="{AppThemeBinding Light=#6E6E73, Dark=#8E8E93}"/>
+                    <Label Text="Ajustes" FontSize="32" FontAttributes="Bold"
+                           TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}"/>
+                </VerticalStackLayout>
+
+                <!-- TARJETA PERFIL ESTILO APPLE ID -->
+                <Border BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C1C1E}"
+                        StrokeThickness="0" Padding="16">
+                    <Border.StrokeShape><RoundRectangle CornerRadius="18"/></Border.StrokeShape>
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="14">
+                        <Grid Grid.Column="0" WidthRequest="66" HeightRequest="66">
+                            <Border WidthRequest="66" HeightRequest="66"
+                                    BackgroundColor="{AppThemeBinding Light=#E8F1FF, Dark=#1C2F4A}" StrokeThickness="0">
+                                <Border.StrokeShape><RoundRectangle CornerRadius="33"/></Border.StrokeShape>
+                                <Grid>
+                                    <Label x:Name="AvatarInitialsLabel" Text="A" FontSize="26" FontAttributes="Bold"
+                                           TextColor="{AppThemeBinding Light=#007AFF, Dark=#60A5FA}"
+                                           HorizontalOptions="Center" VerticalOptions="Center"/>
+                                    <Image x:Name="ProfileImage" Aspect="AspectFill" IsVisible="False"/>
+                                </Grid>
+                            </Border>
+                            <Border WidthRequest="24" HeightRequest="24" BackgroundColor="#007AFF"
+                                    Stroke="{AppThemeBinding Light=#FFFFFF, Dark=#1C1C1E}" StrokeThickness="2"
+                                    HorizontalOptions="End" VerticalOptions="End">
+                                <Border.StrokeShape><RoundRectangle CornerRadius="12"/></Border.StrokeShape>
+                                <Image Source="ic_camera_white.svg" WidthRequest="11" HeightRequest="11" HorizontalOptions="Center" VerticalOptions="Center"/>
+                            </Border>
+                            <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnUploadProfilePictureClicked"/></Grid.GestureRecognizers>
+                        </Grid>
+
+                        <VerticalStackLayout Grid.Column="1" Spacing="3" VerticalOptions="Center">
+                            <Label x:Name="NombreUsuarioLabel" Text="Arquitecto" FontSize="19" FontAttributes="Bold"
+                                   TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}" LineBreakMode="TailTruncation"/>
+                            <Label x:Name="EmailUsuarioLabel" Text="" FontSize="13"
+                                   TextColor="{AppThemeBinding Light=#6E6E73, Dark=#AEAEB2}" LineBreakMode="TailTruncation"/>
+                            <Border BackgroundColor="{AppThemeBinding Light=#E8F1FF, Dark=#1C2F4A}"
+                                    StrokeThickness="0" Padding="8,2" HorizontalOptions="Start" Margin="0,2,0,0">
+                                <Border.StrokeShape><RoundRectangle CornerRadius="7"/></Border.StrokeShape>
+                                <Label Text="Arquitecto · Estudio" FontSize="11" FontAttributes="Bold"
+                                       TextColor="{AppThemeBinding Light=#007AFF, Dark=#60A5FA}"/>
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <Image Grid.Column="2" Source="ic_chevron.svg" WidthRequest="16" HeightRequest="16" VerticalOptions="Center" Opacity="0.6">
+                            <Image.GestureRecognizers><TapGestureRecognizer Tapped="OnEditProfileClicked"/></Image.GestureRecognizers>
+                        </Image>
+                    </Grid>
+                </Border>
+
+                <!-- RESUMEN DE ACTIVIDAD DEL ESTUDIO -->
+                <Border BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C1C1E}"
+                        StrokeThickness="0" Padding="8,14">
+                    <Border.StrokeShape><RoundRectangle CornerRadius="18"/></Border.StrokeShape>
+                    <Grid ColumnDefinitions="*,Auto,*,Auto,*,Auto,*">
+                        <VerticalStackLayout Grid.Column="0" Spacing="2" HorizontalOptions="Center">
+                            <Label x:Name="LblStatProyectos" Text="0" FontSize="20" FontAttributes="Bold"
+                                   TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}" HorizontalTextAlignment="Center"/>
+                            <Label Text="Proyectos" FontSize="11" TextColor="#8E8E93" HorizontalTextAlignment="Center"/>
+                        </VerticalStackLayout>
+
+                        <BoxView Grid.Column="1" WidthRequest="0.8" Margin="0,6" BackgroundColor="{AppThemeBinding Light=#E5E5EA, Dark=#2C2C2E}"/>
+
+                        <VerticalStackLayout Grid.Column="2" Spacing="2" HorizontalOptions="Center">
+                            <Label x:Name="LblStatSalas" Text="0" FontSize="20" FontAttributes="Bold"
+                                   TextColor="{AppThemeBinding Light=#007AFF, Dark=#0A84FF}" HorizontalTextAlignment="Center"/>
+                            <Label Text="Salas" FontSize="11" TextColor="#8E8E93" HorizontalTextAlignment="Center"/>
+                        </VerticalStackLayout>
+
+                        <BoxView Grid.Column="3" WidthRequest="0.8" Margin="0,6" BackgroundColor="{AppThemeBinding Light=#E5E5EA, Dark=#2C2C2E}"/>
+
+                        <VerticalStackLayout Grid.Column="4" Spacing="2" HorizontalOptions="Center">
+                            <Label x:Name="LblStatMediciones" Text="0" FontSize="20" FontAttributes="Bold"
+                                   TextColor="#34C759" HorizontalTextAlignment="Center"/>
+                            <Label Text="Medidas" FontSize="11" TextColor="#8E8E93" HorizontalTextAlignment="Center"/>
+                        </VerticalStackLayout>
+
+                        <BoxView Grid.Column="5" WidthRequest="0.8" Margin="0,6" BackgroundColor="{AppThemeBinding Light=#E5E5EA, Dark=#2C2C2E}"/>
+
+                        <VerticalStackLayout Grid.Column="6" Spacing="2" HorizontalOptions="Center">
+                            <Label x:Name="LblStatSugerencias" Text="0" FontSize="20" FontAttributes="Bold"
+                                   TextColor="#FF9500" HorizontalTextAlignment="Center"/>
+                            <Label Text="Ideas" FontSize="11" TextColor="#8E8E93" HorizontalTextAlignment="Center"/>
+                        </VerticalStackLayout>
+                    </Grid>
+                </Border>
+
+                <!-- SECCIÓN ESTUDIO (APPLE INSET GROUPED) -->
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="GESTIÓN DEL ESTUDIO" FontSize="11" FontAttributes="Bold" CharacterSpacing="1.1"
+                           TextColor="{AppThemeBinding Light=#6E6E73, Dark=#8E8E93}" Margin="12,0,0,0"/>
+
+                    <Border BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C1C1E}" StrokeThickness="0" Padding="16,2">
+                        <Border.StrokeShape><RoundRectangle CornerRadius="16"/></Border.StrokeShape>
+                        <VerticalStackLayout Spacing="0">
+
+                            <Grid ColumnDefinitions="Auto,*,Auto" Padding="0,13" ColumnSpacing="14">
+                                <Border WidthRequest="32" HeightRequest="32" BackgroundColor="#1F007AFF" StrokeThickness="0">
+                                    <Border.StrokeShape><RoundRectangle CornerRadius="9"/></Border.StrokeShape>
+                                    <Image Source="{AppThemeBinding Light=ic_link.svg, Dark=ic_link_white.svg}" WidthRequest="16" HeightRequest="16" HorizontalOptions="Center" VerticalOptions="Center"/>
+                                </Border>
+                                <Label Grid.Column="1" Text="Salas activas y códigos" FontSize="15"
+                                       TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}" VerticalOptions="Center"/>
+                                <Image Grid.Column="2" Source="ic_chevron.svg" WidthRequest="15" HeightRequest="15" VerticalOptions="Center" Opacity="0.6"/>
+                                <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnOpenRoomsSheetClicked"/></Grid.GestureRecognizers>
+                            </Grid>
+
+                            <BoxView HeightRequest="0.8" Margin="46,0,0,0" BackgroundColor="{AppThemeBinding Light=#E5E5EA, Dark=#2C2C2E}"/>
+
+                            <Grid ColumnDefinitions="Auto,*,Auto" Padding="0,13" ColumnSpacing="14">
+                                <Border WidthRequest="32" HeightRequest="32" BackgroundColor="#1F5856D6" StrokeThickness="0">
+                                    <Border.StrokeShape><RoundRectangle CornerRadius="9"/></Border.StrokeShape>
+                                    <Image Source="ic_users.svg" WidthRequest="16" HeightRequest="16" HorizontalOptions="Center" VerticalOptions="Center"/>
+                                </Border>
+                                <Label Grid.Column="1" Text="Administrar usuarios y clientes" FontSize="15"
+                                       TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}" VerticalOptions="Center"/>
+                                <Image Grid.Column="2" Source="ic_chevron.svg" WidthRequest="15" HeightRequest="15" VerticalOptions="Center" Opacity="0.6"/>
+                                <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnManageUsersClicked"/></Grid.GestureRecognizers>
+                            </Grid>
+
+                            <BoxView HeightRequest="0.8" Margin="46,0,0,0" BackgroundColor="{AppThemeBinding Light=#E5E5EA, Dark=#2C2C2E}"/>
+
+                            <Grid ColumnDefinitions="Auto,*,Auto" Padding="0,13" ColumnSpacing="14">
+                                <Border WidthRequest="32" HeightRequest="32" BackgroundColor="#1FFF9500" StrokeThickness="0">
+                                    <Border.StrokeShape><RoundRectangle CornerRadius="9"/></Border.StrokeShape>
+                                    <Image Source="{AppThemeBinding Light=ic_bell.svg, Dark=ic_bell_white.svg}" WidthRequest="16" HeightRequest="16" HorizontalOptions="Center" VerticalOptions="Center"/>
+                                </Border>
+                                <Label Grid.Column="1" Text="Centro de notificaciones" FontSize="15"
+                                       TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}" VerticalOptions="Center"/>
+                                <Image Grid.Column="2" Source="ic_chevron.svg" WidthRequest="15" HeightRequest="15" VerticalOptions="Center" Opacity="0.6"/>
+                                <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnNotificationsClicked"/></Grid.GestureRecognizers>
+                            </Grid>
+
+                            <BoxView HeightRequest="0.8" Margin="46,0,0,0" BackgroundColor="{AppThemeBinding Light=#E5E5EA, Dark=#2C2C2E}"/>
+
+                            <Grid ColumnDefinitions="Auto,*,Auto" Padding="0,13" ColumnSpacing="14">
+                                <Border WidthRequest="32" HeightRequest="32" BackgroundColor="#1F34C759" StrokeThickness="0">
+                                    <Border.StrokeShape><RoundRectangle CornerRadius="9"/></Border.StrokeShape>
+                                    <Image Source="{AppThemeBinding Light=ic_share.svg, Dark=ic_share_white.svg}" WidthRequest="16" HeightRequest="16" HorizontalOptions="Center" VerticalOptions="Center"/>
+                                </Border>
+                                <Label Grid.Column="1" Text="Compartir tarjeta profesional" FontSize="15"
+                                       TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}" VerticalOptions="Center"/>
+                                <Image Grid.Column="2" Source="ic_chevron.svg" WidthRequest="15" HeightRequest="15" VerticalOptions="Center" Opacity="0.6"/>
+                                <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnShareProfileClicked"/></Grid.GestureRecognizers>
+                            </Grid>
+
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+
+                <!-- SECCIÓN PREFERENCIAS -->
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="PREFERENCIAS" FontSize="11" FontAttributes="Bold" CharacterSpacing="1.1"
+                           TextColor="{AppThemeBinding Light=#6E6E73, Dark=#8E8E93}" Margin="12,0,0,0"/>
+
+                    <Border BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C1C1E}" StrokeThickness="0" Padding="16,2">
+                        <Border.StrokeShape><RoundRectangle CornerRadius="16"/></Border.StrokeShape>
+                        <VerticalStackLayout Spacing="0">
+
+                            <Grid ColumnDefinitions="Auto,*,Auto" Padding="0,11" ColumnSpacing="14">
+                                <Border WidthRequest="32" HeightRequest="32" BackgroundColor="{AppThemeBinding Light=#F2F2F7, Dark=#2C2C2E}" StrokeThickness="0">
+                                    <Border.StrokeShape><RoundRectangle CornerRadius="9"/></Border.StrokeShape>
+                                    <Image Source="{AppThemeBinding Light=ic_moon_dark.svg, Dark=ic_sun.svg}" WidthRequest="16" HeightRequest="16" HorizontalOptions="Center" VerticalOptions="Center"/>
+                                </Border>
+                                <Label Grid.Column="1" Text="Modo Oscuro" FontSize="15"
+                                       TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}" VerticalOptions="Center"/>
+                                <Switch x:Name="DarkModeSwitch" Grid.Column="2" OnColor="#34C759"
+                                        VerticalOptions="Center" Toggled="OnDarkModeToggled"/>
+                            </Grid>
+
+                            <BoxView HeightRequest="0.8" Margin="46,0,0,0" BackgroundColor="{AppThemeBinding Light=#E5E5EA, Dark=#2C2C2E}"/>
+
+                            <Grid ColumnDefinitions="Auto,*,Auto" Padding="0,13" ColumnSpacing="14">
+                                <Border WidthRequest="32" HeightRequest="32" BackgroundColor="{AppThemeBinding Light=#F2F2F7, Dark=#2C2C2E}" StrokeThickness="0">
+                                    <Border.StrokeShape><RoundRectangle CornerRadius="9"/></Border.StrokeShape>
+                                    <Image Source="{AppThemeBinding Light=ic_edit.svg, Dark=ic_edit_white.svg}" WidthRequest="16" HeightRequest="16" HorizontalOptions="Center" VerticalOptions="Center"/>
+                                </Border>
+                                <Label Grid.Column="1" Text="Editar perfil y contraseña" FontSize="15"
+                                       TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}" VerticalOptions="Center"/>
+                                <Image Grid.Column="2" Source="ic_chevron.svg" WidthRequest="15" HeightRequest="15" VerticalOptions="Center" Opacity="0.6"/>
+                                <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnEditProfileClicked"/></Grid.GestureRecognizers>
+                            </Grid>
+
+                        </VerticalStackLayout>
+                    </Border>
+                </VerticalStackLayout>
+
+                <!-- CERRAR SESIÓN -->
+                <Border BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C1C1E}" StrokeThickness="0" Padding="16,15">
+                    <Border.StrokeShape><RoundRectangle CornerRadius="16"/></Border.StrokeShape>
+                    <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnLogoutClicked"/></Border.GestureRecognizers>
+                    <Label Text="Cerrar sesión" FontSize="16" FontAttributes="Bold" TextColor="#FF3B30" HorizontalTextAlignment="Center"/>
+                </Border>
+
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <controls:ArchitectTabBar Grid.Row="1" SelectedIndex="4" />
+
+        <!-- ===== SHEET SALAS ACTIVAS ===== -->
+        <BoxView x:Name="RoomsBackdrop" Grid.RowSpan="2" BackgroundColor="#80000000" Opacity="0" IsVisible="False">
+            <BoxView.GestureRecognizers><TapGestureRecognizer Tapped="OnCloseRoomsSheetTapped"/></BoxView.GestureRecognizers>
+        </BoxView>
+
+        <Border x:Name="RoomsSheetModal" Grid.RowSpan="2"
+                BackgroundColor="{AppThemeBinding Light=#F2F2F7, Dark=#1C1C1E}"
+                StrokeThickness="0" VerticalOptions="End" HorizontalOptions="Fill"
+                MaximumHeightRequest="520" IsVisible="False" Opacity="0" TranslationY="520">
+            <Border.StrokeShape><RoundRectangle CornerRadius="28,28,0,0"/></Border.StrokeShape>
+            <Grid RowDefinitions="Auto,Auto,*" Padding="0,0,0,22">
+                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Padding="20,16">
+                    <Label Text="Salas Activas" FontSize="18" FontAttributes="Bold"
+                           TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}" VerticalOptions="Center"/>
+                    <Label Grid.Column="1" Text="Listo" FontSize="16" FontAttributes="Bold" TextColor="#007AFF" VerticalOptions="Center">
+                        <Label.GestureRecognizers><TapGestureRecognizer Tapped="OnCloseRoomsSheetTapped"/></Label.GestureRecognizers>
+                    </Label>
+                </Grid>
+                <BoxView Grid.Row="1" HeightRequest="0.8" BackgroundColor="{AppThemeBinding Light=#E5E5EA, Dark=#38383A}"/>
+                <CollectionView x:Name="RoomsListCollectionView" Grid.Row="2" SelectionMode="None" Margin="20,14,20,0">
+                    <CollectionView.ItemTemplate>
+                        <DataTemplate>
+                            <Border BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#2C2C2E}" StrokeThickness="0" Margin="0,0,0,10" Padding="15">
+                                <Border.StrokeShape><RoundRectangle CornerRadius="14"/></Border.StrokeShape>
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <VerticalStackLayout Grid.Column="0" Spacing="3">
+                                        <Label Text="{Binding Nombre}" FontSize="15" FontAttributes="Bold"
+                                               TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}"/>
+                                        <Label Text="{Binding Codigosalaactiva}" FontSize="13" FontAttributes="Bold" TextColor="#007AFF"/>
+                                    </VerticalStackLayout>
+                                    <Border Grid.Column="1" BackgroundColor="#1F007AFF" StrokeThickness="0" Padding="12,7" VerticalOptions="Center">
+                                        <Border.StrokeShape><RoundRectangle CornerRadius="10"/></Border.StrokeShape>
+                                        <Border.GestureRecognizers>
+                                            <TapGestureRecognizer Tapped="OnCopyRoomCodeTapped" CommandParameter="{Binding .}"/>
+                                        </Border.GestureRecognizers>
+                                        <Label Text="Copiar" FontSize="12" FontAttributes="Bold" TextColor="#007AFF"/>
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </CollectionView.ItemTemplate>
+                    <CollectionView.EmptyView>
+                        <VerticalStackLayout Padding="24" Spacing="6" HorizontalOptions="Center">
+                            <Label Text="No hay salas activas todavía" FontSize="14" FontAttributes="Bold" TextColor="#8E8E93" HorizontalTextAlignment="Center"/>
+                            <Label Text="Activa una sala desde la pestaña Estudio para invitar clientes." FontSize="12" TextColor="#8E8E93" HorizontalTextAlignment="Center"/>
+                        </VerticalStackLayout>
+                    </CollectionView.EmptyView>
+                </CollectionView>
+            </Grid>
+        </Border>
+
+        <!-- ===== SHEET EDITAR PERFIL ===== -->
+        <BoxView x:Name="EditProfileBackdrop" Grid.RowSpan="2" BackgroundColor="#80000000" Opacity="0" IsVisible="False">
+            <BoxView.GestureRecognizers><TapGestureRecognizer Tapped="OnCloseEditProfileTapped"/></BoxView.GestureRecognizers>
+        </BoxView>
+
+        <Border x:Name="EditProfileSheetModal" Grid.RowSpan="2"
+                BackgroundColor="{AppThemeBinding Light=#F2F2F7, Dark=#1C1C1E}"
+                StrokeThickness="0" VerticalOptions="End" HorizontalOptions="Fill"
+                MaximumHeightRequest="640" IsVisible="False" Opacity="0" TranslationY="640">
+            <Border.StrokeShape><RoundRectangle CornerRadius="28,28,0,0"/></Border.StrokeShape>
+            <Grid RowDefinitions="Auto,Auto,*,Auto" Padding="0,0,0,22">
+                <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Padding="20,16">
+                    <Label Grid.Column="0" Text="Cancelar" FontSize="16" TextColor="#007AFF" VerticalOptions="Center">
+                        <Label.GestureRecognizers><TapGestureRecognizer Tapped="OnCloseEditProfileTapped"/></Label.GestureRecognizers>
+                    </Label>
+                    <Label Grid.Column="1" Text="Editar Perfil" FontSize="17" FontAttributes="Bold"
+                           TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}" HorizontalOptions="Center" VerticalOptions="Center"/>
+                    <Label Grid.Column="2" Text="Guardar" FontSize="16" FontAttributes="Bold" TextColor="#007AFF" VerticalOptions="Center">
+                        <Label.GestureRecognizers><TapGestureRecognizer Tapped="OnSubmitEditProfileTapped"/></Label.GestureRecognizers>
+                    </Label>
+                </Grid>
+
+                <BoxView Grid.Row="1" HeightRequest="0.8" BackgroundColor="{AppThemeBinding Light=#E5E5EA, Dark=#38383A}"/>
+
+                <ScrollView Grid.Row="2" VerticalScrollBarVisibility="Never">
+                    <VerticalStackLayout Spacing="16" Padding="20,18,20,12">
+                        <Border BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#2C2C2E}" StrokeThickness="0" Padding="14,4">
+                            <Border.StrokeShape><RoundRectangle CornerRadius="14"/></Border.StrokeShape>
+                            <VerticalStackLayout Spacing="0">
+                                <Entry x:Name="EditNombreEntry" Placeholder="Nombre *" PlaceholderColor="#8E8E93"
+                                       TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}" HeightRequest="46"/>
+                                <BoxView HeightRequest="0.8" BackgroundColor="{AppThemeBinding Light=#E5E5EA, Dark=#3A3A3C}"/>
+                                <Entry x:Name="EditApellidoEntry" Placeholder="Apellido" PlaceholderColor="#8E8E93"
+                                       TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}" HeightRequest="46"/>
+                                <BoxView HeightRequest="0.8" BackgroundColor="{AppThemeBinding Light=#E5E5EA, Dark=#3A3A3C}"/>
+                                <Entry x:Name="EditTelefonoEntry" Placeholder="Teléfono" Keyboard="Telephone" PlaceholderColor="#8E8E93"
+                                       TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}" HeightRequest="46"/>
+                                <BoxView HeightRequest="0.8" BackgroundColor="{AppThemeBinding Light=#E5E5EA, Dark=#3A3A3C}"/>
+                                <Entry x:Name="EditDireccionEntry" Placeholder="Dirección del estudio" PlaceholderColor="#8E8E93"
+                                       TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}" HeightRequest="46"/>
+                                <BoxView HeightRequest="0.8" BackgroundColor="{AppThemeBinding Light=#E5E5EA, Dark=#3A3A3C}"/>
+                                <Entry x:Name="EditDocumentoEntry" Placeholder="Número de documento" PlaceholderColor="#8E8E93"
+                                       TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}" HeightRequest="46"/>
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <Border BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#2C2C2E}" StrokeThickness="0" Padding="14,4">
+                            <Border.StrokeShape><RoundRectangle CornerRadius="14"/></Border.StrokeShape>
+                            <Entry x:Name="EditNuevaContrasenaEntry" Placeholder="Nueva contraseña (opcional, mín. 6)"
+                                   IsPassword="True" PlaceholderColor="#8E8E93"
+                                   TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}" HeightRequest="46"/>
+                        </Border>
+                    </VerticalStackLayout>
+                </ScrollView>
+
+                <Button Grid.Row="3" Text="Guardar Cambios" BackgroundColor="#007AFF" TextColor="#FFFFFF"
+                        HeightRequest="50" CornerRadius="14" FontSize="16" FontAttributes="Bold"
+                        Clicked="OnSubmitEditProfileClicked" Margin="20,8,20,0"/>
+            </Grid>
+        </Border>
+
+        <!-- TOAST -->
+        <Border x:Name="AppleToast" Grid.RowSpan="2"
+                BackgroundColor="{AppThemeBinding Light=#1C1C1E, Dark=#F2F2F7}"
+                StrokeThickness="0" HorizontalOptions="Center" VerticalOptions="Start"
+                Margin="20,48,20,0" Padding="20,12" Opacity="0" IsVisible="False">
+            <Border.StrokeShape><RoundRectangle CornerRadius="22"/></Border.StrokeShape>
+            <Label x:Name="AppleToastMessage" TextColor="{AppThemeBinding Light=#FFFFFF, Dark=#000000}" FontSize="13" FontAttributes="Bold"/>
+        </Border>
+    </Grid>
+</ContentPage>

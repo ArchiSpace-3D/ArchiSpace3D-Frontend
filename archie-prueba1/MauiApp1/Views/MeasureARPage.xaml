@@ -161,7 +161,7 @@
                                 <Border.StrokeShape>
                                     <RoundRectangle CornerRadius="14"/>
                                 </Border.StrokeShape>
-                                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                                     <VerticalStackLayout Grid.Column="0" Spacing="2" VerticalOptions="Center">
                                         <Label Text="{Binding DetalleResumen}"
                                                FontSize="14" FontAttributes="Bold"
@@ -188,19 +188,6 @@
                                                TextColor="{AppThemeBinding Light=#6D6D72, Dark=#8E8E93}"
                                                HorizontalTextAlignment="End"/>
                                     </VerticalStackLayout>
-
-                                    <Border Grid.Column="2" WidthRequest="32" HeightRequest="32"
-                                            BackgroundColor="#FFE5E5" StrokeThickness="0"
-                                            VerticalOptions="Center" IsVisible="{Binding PuedeEliminar}">
-                                        <Border.StrokeShape>
-                                            <RoundRectangle CornerRadius="16"/>
-                                        </Border.StrokeShape>
-                                        <Image Source="ic_trash.svg" WidthRequest="15" HeightRequest="15"
-                                               HorizontalOptions="Center" VerticalOptions="Center"/>
-                                        <Border.GestureRecognizers>
-                                            <TapGestureRecognizer Tapped="OnEliminarMedicionTapped" CommandParameter="{Binding .}"/>
-                                        </Border.GestureRecognizers>
-                                    </Border>
                                 </Grid>
                             </Border>
                         </DataTemplate>

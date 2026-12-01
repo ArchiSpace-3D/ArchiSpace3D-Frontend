@@ -1,3 +1,5 @@
+using MauiApp1.Services;
+
 namespace MauiApp1.Controls;
 
 public partial class FloatingTabBar : ContentView
@@ -18,15 +20,11 @@ public partial class FloatingTabBar : ContentView
         UpdateTabs(SelectedIndex);
 
         if (Application.Current != null)
-        {
             Application.Current.RequestedThemeChanged += OnRequestedThemeChanged;
-        }
     }
 
-    private void OnRequestedThemeChanged(object? sender, AppThemeChangedEventArgs e)
-    {
-        UpdateTabs(SelectedIndex);
-    }
+    private void OnRequestedThemeChanged(object? sender, AppThemeChangedEventArgs e) =>
+        MainThread.BeginInvokeOnMainThread(() => UpdateTabs(SelectedIndex));
 
     private static void OnSelectedIndexChanged(BindableObject bindable, object oldValue, object newValue)
     {
@@ -36,16 +34,14 @@ public partial class FloatingTabBar : ContentView
 
     private void UpdateTabs(int index)
     {
-        bool isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
+        bool isDark = UiHelper.IsDarkTheme();
         Color activeColor = isDark ? Color.FromArgb("#2C2C2E") : Color.FromArgb("#E5E5EA");
 
         var backgrounds = new[] { Bg0, Bg1, Bg2, Bg3, Bg4 };
         for (int i = 0; i < backgrounds.Length; i++)
         {
             if (backgrounds[i] != null)
-            {
-                backgrounds[i].BackgroundColor = (i == index) ? activeColor : Colors.Transparent;
-            }
+                backgrounds[i].BackgroundColor = i == index ? activeColor : Colors.Transparent;
         }
     }
 
@@ -54,15 +50,20 @@ public partial class FloatingTabBar : ContentView
         if (e.Parameter is not string s || !int.TryParse(s, out int index)) return;
         if (index == SelectedIndex) return;
 
+        UiHelper.HapticClick();
         SelectedIndex = index;
 
-        switch (index)
+        string? route = index switch
         {
-            case 0: await Shell.Current.GoToAsync("//DashboardPage"); break;
-            case 1: await Shell.Current.GoToAsync("//DesignPage"); break;
-            case 2: await Shell.Current.GoToAsync("//ClientsPage"); break;
-            case 3: await Shell.Current.GoToAsync("//MeasureARPage"); break;
-            case 4: await Shell.Current.GoToAsync("//ProfilePage"); break;
-        }
+            0 => "//DashboardPage",
+            1 => "//DesignPage",
+            2 => "//ClientsPage",
+            3 => "//MeasureARPage",
+            4 => "//ProfilePage",
+            _ => null
+        };
+
+        if (route != null)
+            await Shell.Current.GoToAsync(route);
     }
 }

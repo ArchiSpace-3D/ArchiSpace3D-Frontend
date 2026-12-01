@@ -158,6 +158,22 @@ namespace MauiApp1.Models
             : Nombre[..1].ToUpperInvariant();
 
         public string EstadoTexto => Activo ? "Activo" : "Inactivo";
+
+        [JsonIgnore]
+        public string ContactoResumen => !string.IsNullOrWhiteSpace(Email)
+            ? Email
+            : (string.IsNullOrWhiteSpace(Telefono) ? "Sin contacto" : Telefono);
+
+        [JsonIgnore]
+        public int ProyectosCount { get; set; }
+
+        [JsonIgnore]
+        public string ProyectosTexto => ProyectosCount switch
+        {
+            <= 0 => "Sin proyectos",
+            1 => "1 proyecto",
+            _ => $"{ProyectosCount} proyectos"
+        };
     }
 
     public class ActualizarUsuarioRequest
@@ -283,6 +299,36 @@ namespace MauiApp1.Models
         public string PrimeraLetra => string.IsNullOrWhiteSpace(Nombre)
             ? "?"
             : Nombre[..1].ToUpperInvariant();
+
+        [JsonIgnore]
+        public string EstadoNormalizado => string.IsNullOrWhiteSpace(Estado) ? "Borrador" : Estado.Trim();
+
+        [JsonIgnore]
+        public string UbicacionTexto => string.IsNullOrWhiteSpace(Ubicacion) ? "Sin ubicación" : Ubicacion.Trim();
+
+        [JsonIgnore]
+        public string PresupuestoFormateado => (Presupuesto ?? 0m) > 0m
+            ? (Presupuesto ?? 0m).ToString("C0")
+            : "Sin presupuesto";
+
+        [JsonIgnore]
+        public bool TieneSala => !string.IsNullOrWhiteSpace(Codigosalaactiva);
+
+        [JsonIgnore]
+        public Color EstadoColor => EstadoNormalizado.ToLowerInvariant() switch
+        {
+            "finalizado" => Color.FromArgb("#34C759"),
+            "en proceso" => Color.FromArgb("#007AFF"),
+            _ => Color.FromArgb("#FF9500")
+        };
+
+        [JsonIgnore]
+        public Color EstadoBgColor => EstadoNormalizado.ToLowerInvariant() switch
+        {
+            "finalizado" => Color.FromArgb("#1F34C759"),
+            "en proceso" => Color.FromArgb("#1F007AFF"),
+            _ => Color.FromArgb("#1FFF9500")
+        };
     }
 
     public class CrearProyectoRequest
@@ -355,8 +401,14 @@ namespace MauiApp1.Models
         [JsonPropertyName("estado")]
         public string? Estado { get; set; }
 
+        [JsonPropertyName("imagenurl")]
+        public string? Imagenurl { get; set; }
+
         [JsonPropertyName("fechacreacion")]
         public DateTime? Fechacreacion { get; set; }
+
+        [JsonIgnore]
+        public bool TieneImagen => !string.IsNullOrWhiteSpace(Imagenurl);
     }
 
     public class CrearSugerenciaRequest

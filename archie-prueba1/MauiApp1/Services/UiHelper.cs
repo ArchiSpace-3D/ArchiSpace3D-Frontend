@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 
 namespace MauiApp1.Services
 {
@@ -8,6 +9,46 @@ namespace MauiApp1.Services
         {
             ".jpg", ".jpeg", ".png", ".webp"
         };
+
+        private static readonly ConditionalWeakTable<VisualElement, CancellationTokenSource> ToastTokens = new();
+        private static readonly object ToastLock = new();
+
+        public static bool IsDarkTheme()
+        {
+            var app = Application.Current;
+            if (app == null) return false;
+            var theme = app.UserAppTheme != AppTheme.Unspecified ? app.UserAppTheme : app.RequestedTheme;
+            return theme == AppTheme.Dark;
+        }
+
+        public static void SetAppDarkMode(bool isDark)
+        {
+            Preferences.Default.Set("dark_mode", isDark);
+            if (Application.Current != null)
+                Application.Current.UserAppTheme = isDark ? AppTheme.Dark : AppTheme.Light;
+        }
+
+        public static void HapticClick()
+        {
+            try { HapticFeedback.Default.Perform(HapticFeedbackType.Click); } catch { }
+        }
+
+        public static void UpdateSegmentedControl(
+            string activeKey,
+            params (Border Segment, Label Label, string Key)[] items)
+        {
+            bool isDark = IsDarkTheme();
+            Color activeBg = isDark ? Color.FromArgb("#3A3A3C") : Color.FromArgb("#FFFFFF");
+            Color activeText = isDark ? Color.FromArgb("#FFFFFF") : Color.FromArgb("#000000");
+            Color inactiveText = isDark ? Color.FromArgb("#AEAEB2") : Color.FromArgb("#6E6E73");
+
+            foreach (var (segment, label, key) in items)
+            {
+                bool active = string.Equals(activeKey, key, StringComparison.OrdinalIgnoreCase);
+                segment.BackgroundColor = active ? activeBg : Colors.Transparent;
+                label.TextColor = active ? activeText : inactiveText;
+            }
+        }
 
         public static async Task OpenSheetAsync(BoxView backdrop, VisualElement sheet)
         {
@@ -35,14 +76,40 @@ namespace MauiApp1.Services
 
         public static async Task ShowToastAsync(VisualElement toast, Label label, string message, int durationMs = 2500)
         {
-            label.Text = message;
-            toast.Opacity = 0;
-            toast.IsVisible = true;
+            CancellationTokenSource cts;
+            lock (ToastLock)
+            {
+                if (ToastTokens.TryGetValue(toast, out var previous))
+                {
+                    try { previous.Cancel(); } catch { }
+                    previous.Dispose();
+                    ToastTokens.Remove(toast);
+                }
 
-            await toast.FadeToAsync(1, 220, Easing.CubicOut);
-            await Task.Delay(durationMs);
-            await toast.FadeToAsync(0, 250, Easing.CubicIn);
-            toast.IsVisible = false;
+                cts = new CancellationTokenSource();
+                ToastTokens.Add(toast, cts);
+            }
+
+            try
+            {
+                label.Text = message;
+                toast.Opacity = 0;
+                toast.IsVisible = true;
+
+                await toast.FadeToAsync(1, 200, Easing.CubicOut);
+                await Task.Delay(durationMs, cts.Token);
+
+                if (cts.IsCancellationRequested) return;
+                await toast.FadeToAsync(0, 220, Easing.CubicIn);
+
+                if (!cts.IsCancellationRequested)
+                    toast.IsVisible = false;
+            }
+            catch (TaskCanceledException)
+            {
+                // Un nuevo toast reemplazó al anterior; no ocultar el nuevo.
+            }
+            catch { }
         }
 
         public static async Task<FileResult?> PickValidatedImageAsync(string pickerTitle)

@@ -61,7 +61,7 @@ public partial class LoginPage : ContentPage
     private void OnTogglePasswordVisibility(object? sender, EventArgs e)
     {
         PasswordEntry.IsPassword = !PasswordEntry.IsPassword;
-        bool isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
+        bool isDark = UiHelper.IsDarkTheme();
         PasswordToggleIcon.Source = PasswordEntry.IsPassword
             ? (isDark ? "ic_eye_off_white.svg" : "ic_eye_off.svg")
             : (isDark ? "ic_eye_on_white.svg" : "ic_eye_on.svg");
@@ -116,7 +116,7 @@ public partial class LoginPage : ContentPage
                 {
                     _ = SignalRService.ConnectAsync();
                     _ = FirebasePushService.InicializarYRegistrarAsync();
-                    Application.Current!.Windows[0].Page = new AppShell();
+                    App.SetRootPage(App.CreateShellForCurrentRole());
                 }
                 else
                 {
@@ -159,14 +159,14 @@ public partial class LoginPage : ContentPage
 
         try
         {
-            var (success, message, response) = await ApiService.LoginAsync(UserSession.BaseUrl, email, password);
+            var (success, message, response) = await ApiService.LoginAsync(email, password);
 
             if (success && response != null)
             {
                 LoadingOverlay.IsVisible = false;
                 _ = SignalRService.ConnectAsync();
                 _ = FirebasePushService.InicializarYRegistrarAsync();
-                Application.Current!.Windows[0].Page = new AppShell();
+                App.SetRootPage(App.CreateShellForCurrentRole());
             }
             else
             {

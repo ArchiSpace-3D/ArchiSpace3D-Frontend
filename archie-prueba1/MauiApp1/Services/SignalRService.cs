@@ -5,9 +5,11 @@ namespace MauiApp1.Services
 {
     public static class SignalRService
     {
-        private static HubConnection? _connection;
+        private static readonly SemaphoreSlim _connectionLock = new(1, 1);
+        private static readonly object _salasLock = new();
         private static readonly HashSet<int> _salasUnidas = new();
         private static List<int> _proyectosUsuario = new();
+        private static HubConnection? _connection;
 
         public static event Action<NotificacionDto>? NotificacionRecibida;
 
@@ -15,54 +17,123 @@ namespace MauiApp1.Services
 
         public static async Task ConnectAsync()
         {
-            if (_connection != null && _connection.State != HubConnectionState.Disconnected)
+            if (string.IsNullOrWhiteSpace(UserSession.Token))
                 return;
 
-            _connection = new HubConnectionBuilder()
-                .WithUrl($"{UserSession.BaseUrl}/hubs/sala", options =>
+            await _connectionLock.WaitAsync();
+            try
+            {
+                if (_connection != null && _connection.State != HubConnectionState.Disconnected)
+                    return;
+
+                if (_connection != null)
                 {
-                    options.AccessTokenProvider = () => Task.FromResult(UserSession.Token);
-                })
-                .WithAutomaticReconnect()
-                .Build();
+                    try { await _connection.DisposeAsync(); } catch { }
+                    _connection = null;
+                }
 
-            _connection.On<NotificacionDto>("NuevaNotificacion", n =>
+                var hub = new HubConnectionBuilder()
+                    .WithUrl($"{UserSession.BaseUrl.TrimEnd('/')}/hubs/sala", options =>
+                    {
+                        options.AccessTokenProvider = () => Task.FromResult<string?>(UserSession.Token);
+                    })
+                    .WithAutomaticReconnect()
+                    .Build();
+
+                hub.On<NotificacionDto>("NuevaNotificacion", n =>
+                {
+                    MainThread.BeginInvokeOnMainThread(() => NotificacionRecibida?.Invoke(n));
+                });
+
+                hub.Reconnected += async _ =>
+                {
+                    List<int> salas;
+                    lock (_salasLock) { salas = _salasUnidas.ToList(); }
+
+                    foreach (var id in salas)
+                    {
+                        try { await hub.InvokeAsync("UnirseASala", id); } catch { }
+                    }
+                };
+
+                await hub.StartAsync();
+                _connection = hub;
+            }
+            finally
             {
-                MainThread.BeginInvokeOnMainThread(() => NotificacionRecibida?.Invoke(n));
-            });
-
-            _connection.Reconnected += async _ =>
-            {
-                foreach (var id in _salasUnidas.ToList())
-                    await _connection.InvokeAsync("UnirseASala", id);
-            };
-
-            await _connection.StartAsync();
+                _connectionLock.Release();
+            }
         }
 
-        public static void RegistrarProyectos(IEnumerable<int> ids) =>
-            _proyectosUsuario = ids.Distinct().ToList();
+        public static void RegistrarProyectos(IEnumerable<int> ids)
+        {
+            lock (_salasLock)
+            {
+                _proyectosUsuario = ids.Distinct().ToList();
+            }
+        }
 
         public static async Task UnirseASalaAsync(int idProyecto)
         {
-            if (_connection?.State != HubConnectionState.Connected) return;
-            await _connection.InvokeAsync("UnirseASala", idProyecto);
-            _salasUnidas.Add(idProyecto);
+            var conn = _connection;
+            if (conn?.State != HubConnectionState.Connected) return;
+
+            lock (_salasLock)
+            {
+                if (_salasUnidas.Contains(idProyecto)) return;
+            }
+
+            try
+            {
+                await conn.InvokeAsync("UnirseASala", idProyecto);
+                lock (_salasLock) { _salasUnidas.Add(idProyecto); }
+            }
+            catch { }
         }
 
         public static async Task UnirseASalasDelUsuarioAsync()
         {
-            foreach (var id in _proyectosUsuario)
+            List<int> proyectos;
+            lock (_salasLock) { proyectos = _proyectosUsuario.ToList(); }
+
+            foreach (var id in proyectos)
                 await UnirseASalaAsync(id);
+        }
+
+        public static async Task SyncUserProjectsAsync(IEnumerable<int> projectIds)
+        {
+            try
+            {
+                RegistrarProyectos(projectIds);
+                if (!IsConnected)
+                    await ConnectAsync();
+                await UnirseASalasDelUsuarioAsync();
+            }
+            catch { }
         }
 
         public static async Task DisconnectAsync()
         {
-            if (_connection is null) return;
-            await _connection.StopAsync();
-            await _connection.DisposeAsync();
-            _connection = null;
-            _salasUnidas.Clear();
+            await _connectionLock.WaitAsync();
+            try
+            {
+                if (_connection != null)
+                {
+                    try { await _connection.StopAsync(); } catch { }
+                    try { await _connection.DisposeAsync(); } catch { }
+                    _connection = null;
+                }
+
+                lock (_salasLock)
+                {
+                    _salasUnidas.Clear();
+                    _proyectosUsuario.Clear();
+                }
+            }
+            finally
+            {
+                _connectionLock.Release();
+            }
         }
     }
 }

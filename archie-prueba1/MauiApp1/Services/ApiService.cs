@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;
@@ -16,6 +17,23 @@ namespace MauiApp1.Services
         {
             PropertyNameCaseInsensitive = true
         };
+
+        private static int _sessionExpiredSignaled;
+        public static event Action? SessionExpired;
+
+        public static void ResetSessionExpiryGuard() =>
+            Interlocked.Exchange(ref _sessionExpiredSignaled, 0);
+
+        private static void CheckUnauthorized(HttpStatusCode statusCode, bool requiresAuth)
+        {
+            if (!requiresAuth || statusCode != HttpStatusCode.Unauthorized || !UserSession.IsAuthenticated)
+                return;
+
+            if (Interlocked.CompareExchange(ref _sessionExpiredSignaled, 1, 0) == 0)
+            {
+                MainThread.BeginInvokeOnMainThread(() => SessionExpired?.Invoke());
+            }
+        }
 
         private static string ApiRoot => $"{UserSession.BaseUrl.TrimEnd('/')}/api";
 
@@ -72,7 +90,11 @@ namespace MauiApp1.Services
                 if (requiresAuth) AttachAuth(request);
 
                 using var response = await _http.SendAsync(request);
-                if (!response.IsSuccessStatusCode) return default;
+                if (!response.IsSuccessStatusCode)
+                {
+                    CheckUnauthorized(response.StatusCode, requiresAuth);
+                    return default;
+                }
 
                 var json = await response.Content.ReadAsStringAsync();
                 return JsonSerializer.Deserialize<T>(json, _jsonOptions);
@@ -107,7 +129,10 @@ namespace MauiApp1.Services
                 var responseText = await response.Content.ReadAsStringAsync();
 
                 if (!response.IsSuccessStatusCode)
+                {
+                    CheckUnauthorized(response.StatusCode, requiresAuth);
                     return (false, ExtractErrorMessage(responseText, (int)response.StatusCode));
+                }
 
                 return (true, "OK");
             }
@@ -142,7 +167,10 @@ namespace MauiApp1.Services
                 var responseText = await response.Content.ReadAsStringAsync();
 
                 if (!response.IsSuccessStatusCode)
+                {
+                    CheckUnauthorized(response.StatusCode, requiresAuth);
                     return (false, ExtractErrorMessage(responseText, (int)response.StatusCode), default);
+                }
 
                 if (string.IsNullOrWhiteSpace(responseText))
                     return (true, "OK", default);
@@ -185,7 +213,10 @@ namespace MauiApp1.Services
                 var body = await response.Content.ReadAsStringAsync();
 
                 if (!response.IsSuccessStatusCode)
+                {
+                    CheckUnauthorized(response.StatusCode, requiresAuth: true);
                     return (false, ExtractErrorMessage(body, (int)response.StatusCode), null);
+                }
 
                 using var doc = JsonDocument.Parse(body);
                 var url = doc.RootElement.TryGetProperty("url", out var prop) ? prop.GetString() : null;
@@ -208,13 +239,13 @@ namespace MauiApp1.Services
                 requiresAuth: false);
 
             if (result.Success && result.Data != null)
+            {
                 await UserSession.SetSessionAsync(result.Data, UserSession.BaseUrl);
+                ResetSessionExpiryGuard();
+            }
 
             return result;
         }
-
-        public static Task<(bool Success, string Message, LoginResponse? Data)> LoginAsync(string _, string email, string contrasena) =>
-            LoginAsync(email, contrasena);
 
         public static async Task<(bool Success, string Message, LoginResponse? Data)> GoogleLoginAsync(string accessToken)
         {
@@ -225,16 +256,16 @@ namespace MauiApp1.Services
                 requiresAuth: false);
 
             if (result.Success && result.Data != null)
+            {
                 await UserSession.SetSessionAsync(result.Data, UserSession.BaseUrl);
+                ResetSessionExpiryGuard();
+            }
 
             return result;
         }
 
         public static Task<(bool Success, string Message)> RegistrarUsuarioAsync(UsuarioRegistroRequest request) =>
             SendAsync(HttpMethod.Post, "usuario", request, requiresAuth: false);
-
-        public static Task<(bool Success, string Message)> RegistrarUsuarioAsync(string _, UsuarioRegistroRequest request) =>
-            RegistrarUsuarioAsync(request);
 
         public static Task<UsuarioDto?> GetUsuarioByIdAsync(int idUsuario) =>
             GetAsync<UsuarioDto>($"usuario/{idUsuario}");
@@ -254,7 +285,7 @@ namespace MauiApp1.Services
             if (ok && !string.IsNullOrEmpty(url) && idUsuario == UserSession.Idusuario)
             {
                 UserSession.Avatarurl = url;
-                Preferences.Default.Set("user_avatar", url);
+                await UserSession.PersistCurrentFieldsAsync();
             }
             return (ok, msg);
         }
@@ -478,6 +509,9 @@ namespace MauiApp1.Services
 
         public static Task<(bool Success, string Message, SugerenciaDto? Data)> CrearSugerenciaAsync(CrearSugerenciaRequest request) =>
             SendAsync<SugerenciaDto>(HttpMethod.Post, "Sugerencia", request);
+
+        public static Task<(bool Success, string Message, string? Url)> SubirImagenSugerenciaAsync(int idSugerencia, FileResult fileResult) =>
+            UploadImageAsync($"Sugerencia/{idSugerencia}/imagen", fileResult);
 
         public static Task<(bool Success, string Message)> ActualizarEstadoSugerenciaAsync(int idSugerencia, string nuevoEstado) =>
             SendAsync(HttpMethod.Put, $"Sugerencia/{idSugerencia}/estado", nuevoEstado);

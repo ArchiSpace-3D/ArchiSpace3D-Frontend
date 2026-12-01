@@ -65,18 +65,25 @@ namespace MauiApp1.Services
 
         public static async Task PersistCurrentFieldsAsync()
         {
-            if (!string.IsNullOrEmpty(Token))
-                await SecureStorage.SetAsync("auth_token", Token);
+            await SetOrRemoveSecureAsync("auth_token", Token);
             await SecureStorage.SetAsync("user_id", Idusuario.ToString());
             await SecureStorage.SetAsync("user_nombre", Nombre ?? "");
             await SecureStorage.SetAsync("user_apellido", Apellido ?? "");
             await SecureStorage.SetAsync("user_email", Email ?? "");
             await SecureStorage.SetAsync("user_rol", Rol ?? "");
-            if (!string.IsNullOrEmpty(Telefono)) await SecureStorage.SetAsync("user_telefono", Telefono);
-            if (!string.IsNullOrEmpty(Direccion)) await SecureStorage.SetAsync("user_direccion", Direccion);
-            if (!string.IsNullOrEmpty(Tipodocumento)) await SecureStorage.SetAsync("user_tipodocumento", Tipodocumento);
-            if (!string.IsNullOrEmpty(Numerodocumento)) await SecureStorage.SetAsync("user_numerodocumento", Numerodocumento);
-            if (!string.IsNullOrEmpty(Avatarurl)) await SecureStorage.SetAsync("user_avatarurl", Avatarurl);
+            await SetOrRemoveSecureAsync("user_telefono", Telefono);
+            await SetOrRemoveSecureAsync("user_direccion", Direccion);
+            await SetOrRemoveSecureAsync("user_tipodocumento", Tipodocumento);
+            await SetOrRemoveSecureAsync("user_numerodocumento", Numerodocumento);
+            await SetOrRemoveSecureAsync("user_avatarurl", Avatarurl);
+        }
+
+        private static async Task SetOrRemoveSecureAsync(string key, string? value)
+        {
+            if (string.IsNullOrEmpty(value))
+                SecureStorage.Remove(key);
+            else
+                await SecureStorage.SetAsync(key, value);
         }
 
         public static async Task<bool> LoadSessionAsync()
@@ -107,6 +114,7 @@ namespace MauiApp1.Services
         public static async Task ClearSession()
         {
             try { await SignalRService.DisconnectAsync(); } catch { }
+            ApiService.ClearAuthHeader();
 
             Token = null;
             Idusuario = 0;

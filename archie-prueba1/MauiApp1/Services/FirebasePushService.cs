@@ -81,7 +81,7 @@ namespace MauiApp1.Services
                                 UserSession.ActiveProject = proyecto;
 
                             if (Shell.Current != null)
-                                await Shell.Current.GoToAsync("//DashboardPage");
+                                await Shell.Current.GoToAsync(App.HomeRoute);
                         }
                         catch { }
                     });

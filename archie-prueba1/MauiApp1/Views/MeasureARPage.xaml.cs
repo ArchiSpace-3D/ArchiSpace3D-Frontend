@@ -1,13 +1,6 @@
-using System;
-using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Globalization;
-using System.Linq;
-using System.Threading.Tasks;
 using MauiApp1.Models;
 using MauiApp1.Services;
-using Microsoft.Maui.ApplicationModel;
-using Microsoft.Maui.Controls;
 
 namespace MauiApp1.Views;
 
@@ -34,14 +27,7 @@ public partial class MeasureARPage : ContentPage
             _subscribedSaveEvent = true;
         }
 
-        try
-        {
-            var status = await Permissions.CheckStatusAsync<Permissions.Camera>();
-            if (status != PermissionStatus.Granted)
-                status = await Permissions.RequestAsync<Permissions.Camera>();
-        }
-        catch { }
-
+        await ArMeasureHelper.EnsureCameraPermissionAsync();
         await CargarProyectosAsync();
 
         if (UserSession.ActiveProject == null && _misProyectos.Count > 0)
@@ -51,8 +37,7 @@ public partial class MeasureARPage : ContentPage
 
         if (UserSession.ActiveProject != null)
         {
-            if (!_cameraLoaded)
-                CargarCamaraAR();
+            if (!_cameraLoaded) CargarCamaraAR();
             await CargarMedicionesAsync();
         }
         else
@@ -71,87 +56,63 @@ public partial class MeasureARPage : ContentPage
         }
     }
 
-    private async void OnMedicionGuardadaHandler()
-    {
-        await CargarMedicionesAsync();
-    }
+    private async void OnMedicionGuardadaHandler() => await CargarMedicionesAsync();
 
     // ====================== CÁMARA & BRIDGE MULTIPLATAFORMA ======================
     private void CargarCamaraAR()
     {
         NoProjectOverlay.IsVisible = false;
         _cameraLoaded = true;
-
-#if ANDROID
-        ArWebView.Source = new UrlWebViewSource { Url = "file:///android_asset/ar_viewer.html" };
-#elif IOS || MACCATALYST
-        ArWebView.Source = new UrlWebViewSource { Url = Foundation.NSBundle.MainBundle.BundlePath + "/ar_viewer.html" };
-#else
-        ArWebView.Source = new UrlWebViewSource { Url = "ar_viewer.html" };
-#endif
+        ArWebView.Source = ArMeasureHelper.GetArViewerSource();
     }
 
     private void OnArWebViewNavigating(object? sender, WebNavigatingEventArgs e)
     {
-        if (string.IsNullOrEmpty(e.Url)) return;
+        if (string.IsNullOrEmpty(e.Url) ||
+            !e.Url.StartsWith("archispace://medida", StringComparison.OrdinalIgnoreCase))
+            return;
 
-        if (e.Url.StartsWith("archispace://medida", StringComparison.OrdinalIgnoreCase))
+        e.Cancel = true;
+
+        if (!ArMeasureHelper.TryParseArMeasureUrl(e.Url, out decimal meters))
+            return;
+
+        MainThread.BeginInvokeOnMainThread(async () =>
         {
-            e.Cancel = true;
-            try
+            if (UserSession.ActiveProject == null)
             {
-                var uri = new Uri(e.Url);
-                var query = uri.Query.TrimStart('?');
-                foreach (var pair in query.Split('&', StringSplitOptions.RemoveEmptyEntries))
-                {
-                    var kv = pair.Split('=', 2);
-                    if (kv.Length == 2 && kv[0] == "d")
-                    {
-                        var val = Uri.UnescapeDataString(kv[1]);
-                        GuardarMedidaAutomatica(val);
-                        break;
-                    }
-                }
+                await ShowToastAsync("No hay proyecto activo.");
+                return;
             }
-            catch { }
-        }
+            await Navigation.PushModalAsync(new SaveMeasurementPage(meters));
+        });
     }
 
     // ====================== PROYECTO ======================
     private void ActualizarProyectoUI()
     {
-        if (UserSession.ActiveProject == null)
-        {
-            LblProyectoActivo.Text = "Sin proyecto seleccionado";
-            NoProjectOverlay.IsVisible = true;
-        }
-        else
-        {
-            LblProyectoActivo.Text = UserSession.ActiveProject.Nombre;
-            NoProjectOverlay.IsVisible = false;
-        }
+        LblProyectoActivo.Text = UserSession.ActiveProject?.Nombre ?? "Sin proyecto seleccionado";
+        NoProjectOverlay.IsVisible = UserSession.ActiveProject == null;
     }
 
     private async Task CargarProyectosAsync()
     {
         try
         {
-            _misProyectos = UserSession.EsArquitecto
-                ? await ApiService.GetProyectosByArquitectoAsync(UserSession.Idusuario)
-                : await ApiService.GetProyectosByClienteAsync(UserSession.Idusuario);
+            _misProyectos = await ApiService.GetProyectosByClienteAsync(UserSession.Idusuario);
         }
         catch
         {
-            _misProyectos = new();
+            _misProyectos = new List<ProyectoDto>();
         }
     }
 
     private async void OnSelectProjectClicked(object? sender, EventArgs e)
     {
         ProjectsSelectionList.Children.Clear();
-        bool isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
+        bool isDark = UiHelper.IsDarkTheme();
 
-        if (_misProyectos == null || _misProyectos.Count == 0)
+        if (_misProyectos.Count == 0)
         {
             ProjectsSelectionList.Children.Add(new Label
             {
@@ -186,7 +147,7 @@ public partial class MeasureARPage : ContentPage
                 });
                 stack.Children.Add(new Label
                 {
-                    Text = string.IsNullOrWhiteSpace(p.Ubicacion) ? "Sin ubicación" : p.Ubicacion,
+                    Text = p.UbicacionTexto,
                     FontSize = 12,
                     TextColor = Color.FromArgb("#8E8E93")
                 });
@@ -213,22 +174,21 @@ public partial class MeasureARPage : ContentPage
                     Content = row
                 };
 
+                var elegido = p;
                 var tap = new TapGestureRecognizer();
-                tap.Tapped += async (s, ev) =>
+                tap.Tapped += async (_, _) =>
                 {
-                    UserSession.ActiveProject = p;
+                    UserSession.ActiveProject = elegido;
                     ActualizarProyectoUI();
-                    await CloseSelectProjectSheetAsync();
+                    await UiHelper.CloseSheetAsync(SelectProjectBackdrop, SelectProjectSheetModal);
 
-                    if (!_cameraLoaded)
-                        CargarCamaraAR();
+                    if (!_cameraLoaded) CargarCamaraAR();
                     await CargarMedicionesAsync();
-                    await ShowToastAsync($"Proyecto: {p.Nombre}");
+                    await ShowToastAsync($"Proyecto: {elegido.Nombre}");
                 };
                 border.GestureRecognizers.Add(tap);
 
                 ProjectsSelectionList.Children.Add(border);
-
                 ProjectsSelectionList.Children.Add(new BoxView
                 {
                     HeightRequest = 1,
@@ -238,22 +198,11 @@ public partial class MeasureARPage : ContentPage
             }
         }
 
-        SelectProjectBackdrop.IsVisible = true;
-        await SelectProjectBackdrop.FadeToAsync(1, 200);
-        SelectProjectSheetModal.IsVisible = true;
-        await Task.WhenAll(
-            SelectProjectSheetModal.FadeToAsync(1, 250),
-            SelectProjectSheetModal.TranslateToAsync(0, 0, 300, Easing.CubicOut)
-        );
+        await UiHelper.OpenSheetAsync(SelectProjectBackdrop, SelectProjectSheetModal);
     }
 
-    private async void OnCloseSelectProjectSheetTapped(object? sender, TappedEventArgs e)
-    {
-        await CloseSelectProjectSheetAsync();
-    }
-
-    private Task CloseSelectProjectSheetAsync() =>
-        UiHelper.CloseSheetAsync(SelectProjectBackdrop, SelectProjectSheetModal);
+    private async void OnCloseSelectProjectSheetTapped(object? sender, TappedEventArgs e) =>
+        await UiHelper.CloseSheetAsync(SelectProjectBackdrop, SelectProjectSheetModal);
 
     // ====================== MEDICIONES ======================
     private async Task CargarMedicionesAsync()
@@ -270,10 +219,8 @@ public partial class MeasureARPage : ContentPage
         try
         {
             var mediciones = await ApiService.GetMedicionesByProyectoAsync(UserSession.ActiveProject.Idproyecto);
-
             _mediciones.Clear();
-            foreach (var m in mediciones)
-                _mediciones.Add(m);
+            foreach (var m in mediciones) _mediciones.Add(m);
         }
         catch { }
         finally
@@ -293,72 +240,14 @@ public partial class MeasureARPage : ContentPage
         await Navigation.PushModalAsync(new SaveMeasurementPage(0));
     }
 
-    private async void OnEliminarMedicionTapped(object? sender, TappedEventArgs e)
-    {
-        if (!UserSession.EsArquitecto || e.Parameter is not MedicionDto med) return;
-
-        bool confirm = await AlertService.ShowAlertAsync("Eliminar medición", "¿Deseas eliminar este registro de medición?", "Eliminar", "Cancelar");
-        if (!confirm) return;
-
-        var (ok, msg) = await ApiService.EliminarMedicionAsync(med.Idmedicion);
-        if (ok)
-        {
-            _mediciones.Remove(med);
-            await ShowToastAsync("Medición eliminada");
-        }
-        else
-        {
-            await AlertService.ShowAlertAsync("Error", msg, "OK");
-        }
-    }
-
-    // ====================== BOTONES HEADER ======================
-    private async void OnBackTapped(object? sender, TappedEventArgs e)
-    {
+    private async void OnBackTapped(object? sender, TappedEventArgs e) =>
         await Shell.Current.GoToAsync("//DashboardPage");
-    }
 
     private async void OnRefreshTapped(object? sender, TappedEventArgs e)
     {
         await CargarMedicionesAsync();
-
-        if (UserSession.ActiveProject != null)
-            CargarCamaraAR();
-
+        if (UserSession.ActiveProject != null) CargarCamaraAR();
         await ShowToastAsync("Actualizado");
-    }
-
-    // ====================== GUARDAR MEDIDA ======================
-    public void GuardarMedidaAutomatica(string distanciaStr)
-    {
-        MainThread.BeginInvokeOnMainThread(async () =>
-        {
-            if (UserSession.ActiveProject == null)
-            {
-                await ShowToastAsync("No hay proyecto activo.");
-                return;
-            }
-
-            decimal distanciaMeters = 0;
-            string cleanStr = distanciaStr.Replace(",", ".").Trim();
-
-            if (cleanStr.EndsWith("cm", StringComparison.OrdinalIgnoreCase))
-            {
-                if (decimal.TryParse(cleanStr[..^2].Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out decimal d))
-                    distanciaMeters = d / 100m;
-            }
-            else
-            {
-                cleanStr = cleanStr.Replace("m", "", StringComparison.OrdinalIgnoreCase).Trim();
-                if (decimal.TryParse(cleanStr, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal d))
-                    distanciaMeters = d;
-            }
-
-            if (distanciaMeters > 0)
-            {
-                await Navigation.PushModalAsync(new SaveMeasurementPage(distanciaMeters));
-            }
-        });
     }
 
     public Task ShowToastAsync(string message) =>
