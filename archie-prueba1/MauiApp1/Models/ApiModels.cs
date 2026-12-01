@@ -864,10 +864,114 @@ namespace MauiApp1.Models
         public decimal? Totalparcial { get; set; }
     }
 
+    public class ProyectoResumenDto
+    {
+        [JsonPropertyName("idproyecto")]
+        public int Idproyecto { get; set; }
+
+        [JsonPropertyName("idarquitecto")]
+        public int? Idarquitecto { get; set; }
+
+        [JsonPropertyName("idcliente")]
+        public int? Idcliente { get; set; }
+
+        [JsonPropertyName("nombre")]
+        public string Nombre { get; set; } = string.Empty;
+
+        [JsonPropertyName("descripcion")]
+        public string? Descripcion { get; set; }
+
+        [JsonPropertyName("ubicacion")]
+        public string? Ubicacion { get; set; }
+
+        [JsonPropertyName("estado")]
+        public string? Estado { get; set; }
+
+        [JsonPropertyName("presupuesto")]
+        public decimal? Presupuesto { get; set; }
+
+        [JsonPropertyName("codigosalaactiva")]
+        public string? Codigosalaactiva { get; set; }
+
+        [JsonPropertyName("fechaaperturasala")]
+        public DateTime? Fechaaperturasala { get; set; }
+
+        [JsonPropertyName("fechacreacion")]
+        public DateTime? Fechacreacion { get; set; }
+
+        [JsonPropertyName("imagenurl")]
+        public string? Imagenurl { get; set; }
+
+        [JsonPropertyName("medicionesCount")]
+        public int MedicionesCount { get; set; }
+
+        [JsonPropertyName("sugerenciasCount")]
+        public int SugerenciasCount { get; set; }
+
+        [JsonPropertyName("sugerenciasPendientes")]
+        public int SugerenciasPendientes { get; set; }
+
+        [JsonPropertyName("sugerenciasAprobadas")]
+        public int SugerenciasAprobadas { get; set; }
+
+        public ProyectoDto ToProyectoDto(bool architectStyle)
+        {
+            var dto = new ProyectoDto
+            {
+                Idproyecto = Idproyecto,
+                Idarquitecto = Idarquitecto,
+                Idcliente = Idcliente,
+                Nombre = Nombre,
+                Descripcion = Descripcion,
+                Ubicacion = Ubicacion,
+                Estado = Estado,
+                Presupuesto = Presupuesto,
+                Codigosalaactiva = Codigosalaactiva,
+                Fechaaperturasala = Fechaaperturasala,
+                Fechacreacion = Fechacreacion,
+                Imagenurl = Imagenurl
+            };
+
+            if (MedicionesCount == 0 && SugerenciasCount == 0)
+            {
+                dto.ResumenActividad = architectStyle
+                    ? "Sin mediciones ni sugerencias"
+                    : "Sin mediciones ni sugerencias registradas";
+            }
+            else
+            {
+                var partes = new List<string>();
+                if (MedicionesCount > 0) partes.Add($"{MedicionesCount} {(MedicionesCount == 1 ? "medición" : "mediciones")}");
+                if (SugerenciasCount > 0) partes.Add($"{SugerenciasCount} {(SugerenciasCount == 1 ? "sugerencia" : "sugerencias")}");
+                if (architectStyle && SugerenciasPendientes > 0) partes.Add($"{SugerenciasPendientes} por revisar");
+                else if (!architectStyle && SugerenciasAprobadas > 0) partes.Add($"{SugerenciasAprobadas} {(SugerenciasAprobadas == 1 ? "aprobada" : "aprobadas")}");
+                dto.ResumenActividad = string.Join(" · ", partes);
+            }
+
+            return dto;
+        }
+    }
+
+    public class GuardarPlanoResponseDto
+    {
+        [JsonPropertyName("idversiondiseno")]
+        public int Idversiondiseno { get; set; }
+
+        [JsonPropertyName("numeroversion")]
+        public int Numeroversion { get; set; }
+
+        [JsonPropertyName("fechacreacion")]
+        public DateTime? Fechacreacion { get; set; }
+    }
+
     // ─── Notificaciones ────────────────────────────────────────────────────
 
-    public class NotificacionDto
+    public class NotificacionDto : INotifyPropertyChanged
     {
+        public event PropertyChangedEventHandler? PropertyChanged;
+        private void OnPropertyChanged(string propName) =>
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propName));
+
         [JsonPropertyName("idnotificacion")]
         public int Idnotificacion { get; set; }
 
@@ -883,13 +987,90 @@ namespace MauiApp1.Models
         [JsonPropertyName("mensaje")]
         public string Mensaje { get; set; } = string.Empty;
 
+        private bool? _leida;
         [JsonPropertyName("leida")]
-        public bool? Leida { get; set; }
+        public bool? Leida
+        {
+            get => _leida;
+            set
+            {
+                if (_leida != value)
+                {
+                    _leida = value;
+                    OnPropertyChanged(nameof(Leida));
+                    OnPropertyChanged(nameof(EsNoLeida));
+                    OnPropertyChanged(nameof(CardOpacity));
+                }
+            }
+        }
 
         [JsonPropertyName("fechaenvio")]
         public DateTime? Fechaenvio { get; set; }
 
+        [JsonIgnore]
+        public bool EsNoLeida => Leida != true;
+
+        [JsonIgnore]
+        public double CardOpacity => EsNoLeida ? 1.0 : 0.78;
+
         public string FechaFormateada => Fechaenvio?.ToString("dd/MM HH:mm") ?? "Reciente";
-        public string TipoNormalizado => string.IsNullOrWhiteSpace(Tipo) ? "General" : Tipo;
+
+        [JsonIgnore]
+        public string TiempoRelativo
+        {
+            get
+            {
+                if (Fechaenvio == null) return "Ahora";
+                var diff = DateTime.UtcNow - DateTime.SpecifyKind(Fechaenvio.Value, DateTimeKind.Utc);
+                if (diff.TotalMinutes < 1) return "Ahora";
+                if (diff.TotalMinutes < 60) return $"Hace {(int)diff.TotalMinutes} min";
+                if (diff.TotalHours < 24) return $"Hace {(int)diff.TotalHours} h";
+                if (diff.TotalDays < 2) return "Ayer";
+                if (diff.TotalDays < 7) return $"Hace {(int)diff.TotalDays} d";
+                return Fechaenvio.Value.ToString("dd MMM", new CultureInfo("es-CO"));
+            }
+        }
+
+        [JsonIgnore]
+        public string TipoNormalizado => string.IsNullOrWhiteSpace(Tipo) ? "General" : Tipo.Trim();
+
+        [JsonIgnore]
+        public string TituloLegible => TipoNormalizado.ToLowerInvariant() switch
+        {
+            "nueva_sugerencia" => "Nueva sugerencia",
+            "estado_sugerencia" => "Estado de sugerencia",
+            "version_creada" => "Nueva versión del plano",
+            "version_actual_cambiada" => "Versión activa actualizada",
+            "edicion" => "Proyecto actualizado",
+            _ => "Actividad del estudio"
+        };
+
+        [JsonIgnore]
+        public string CategoriaKey => TipoNormalizado.ToLowerInvariant() switch
+        {
+            "nueva_sugerencia" or "estado_sugerencia" => "Sugerencias",
+            "version_creada" or "version_actual_cambiada" => "Planos",
+            _ => "General"
+        };
+
+        [JsonIgnore]
+        public string IconoSvg => TipoNormalizado.ToLowerInvariant() switch
+        {
+            "nueva_sugerencia" => Services.UiHelper.IsDarkTheme() ? "ic_comment_white.svg" : "ic_comment.svg",
+            "estado_sugerencia" => "ic_check.svg",
+            "version_creada" or "version_actual_cambiada" => Services.UiHelper.IsDarkTheme() ? "ic_cad_history_white.svg" : "ic_cad_history.svg",
+            "edicion" => Services.UiHelper.IsDarkTheme() ? "ic_edit_white.svg" : "ic_edit.svg",
+            _ => Services.UiHelper.IsDarkTheme() ? "ic_bell_white.svg" : "ic_bell.svg"
+        };
+
+        [JsonIgnore]
+        public Color IconoBgColor => TipoNormalizado.ToLowerInvariant() switch
+        {
+            "nueva_sugerencia" => Color.FromArgb("#22FF9500"),
+            "estado_sugerencia" => Color.FromArgb("#2234C759"),
+            "version_creada" or "version_actual_cambiada" => Color.FromArgb("#22007AFF"),
+            "edicion" => Color.FromArgb("#225856D6"),
+            _ => Color.FromArgb("#228E8E93")
+        };
     }
 }

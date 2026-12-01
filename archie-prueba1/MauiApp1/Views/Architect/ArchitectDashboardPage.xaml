@@ -103,6 +103,29 @@
                         </Grid>
                     </Border>
 
+                    <!-- BANNER DE ERROR DE RED CON REINTENTAR -->
+                    <Border x:Name="NetworkErrorBanner"
+                            IsVisible="False"
+                            BackgroundColor="{AppThemeBinding Light=#FFF4E5, Dark=#2C1F12}"
+                            Stroke="{AppThemeBinding Light=#FFD8A8, Dark=#5C3A16}"
+                            StrokeThickness="1" Padding="14,11">
+                        <Border.StrokeShape><RoundRectangle CornerRadius="14"/></Border.StrokeShape>
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                            <Image Grid.Column="0" Source="ic_warning.svg" WidthRequest="20" HeightRequest="20" VerticalOptions="Center"/>
+                            <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                                <Label Text="Sin conexión con el servidor" FontSize="13" FontAttributes="Bold"
+                                       TextColor="{AppThemeBinding Light=#9A4E00, Dark=#FFB340}"/>
+                                <Label Text="Puede estar iniciando. Intenta nuevamente." FontSize="11"
+                                       TextColor="{AppThemeBinding Light=#8A5A2B, Dark=#D1A56E}"/>
+                            </VerticalStackLayout>
+                            <Border Grid.Column="2" BackgroundColor="#007AFF" StrokeThickness="0" Padding="12,6" VerticalOptions="Center">
+                                <Border.StrokeShape><RoundRectangle CornerRadius="10"/></Border.StrokeShape>
+                                <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnRetryLoadTapped"/></Border.GestureRecognizers>
+                                <Label Text="Reintentar" FontSize="12" FontAttributes="Bold" TextColor="#FFFFFF"/>
+                            </Border>
+                        </Grid>
+                    </Border>
+
                     <!-- BENTO KPI GRID (2x2 APPLE SUMMARY) -->
                     <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="12">
 

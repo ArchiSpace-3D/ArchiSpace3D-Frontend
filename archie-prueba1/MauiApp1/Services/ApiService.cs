@@ -304,6 +304,21 @@ namespace MauiApp1.Services
         public static Task<List<ProyectoDto>> GetProyectosAsync() =>
             GetListAsync<ProyectoDto>("proyecto");
 
+        public static Task<List<ProyectoResumenDto>?> GetProyectosResumenAsync() =>
+            GetAsync<List<ProyectoResumenDto>>("proyecto/resumen");
+
+        public static async Task<(bool Success, List<ProyectoDto> Data)> TryGetProyectosByArquitectoAsync(int idArquitecto)
+        {
+            var data = await GetAsync<List<ProyectoDto>>($"proyecto/arquitecto/{idArquitecto}");
+            return data != null ? (true, data) : (false, new List<ProyectoDto>());
+        }
+
+        public static async Task<(bool Success, List<ProyectoDto> Data)> TryGetProyectosByClienteAsync(int idCliente)
+        {
+            var data = await GetAsync<List<ProyectoDto>>($"proyecto/cliente/{idCliente}");
+            return data != null ? (true, data) : (false, new List<ProyectoDto>());
+        }
+
         public static Task<ProyectoDto?> GetProyectoByIdAsync(int idProyecto) =>
             GetAsync<ProyectoDto>($"proyecto/{idProyecto}");
 
@@ -404,6 +419,16 @@ namespace MauiApp1.Services
             int idProyecto,
             string planJson)
         {
+            // Intenta primero el endpoint atómico (1 sola transacción SQL y 1 notificación)
+            var (okAtomico, _, dataAtomico) = await SendAsync<GuardarPlanoResponseDto>(
+                HttpMethod.Post,
+                $"proyecto/{idProyecto}/plano",
+                new { puntosreferencia = planJson });
+
+            if (okAtomico && dataAtomico != null)
+                return (true, "OK", dataAtomico.Numeroversion);
+
+            // Fallback compatible si el servidor remoto aún no desplegó /plano
             var versiones = await GetVersionesByProyectoAsync(idProyecto);
             int nextVersion = versiones.Count > 0 ? versiones.Max(v => v.Numeroversion) + 1 : 1;
 
@@ -498,6 +523,9 @@ namespace MauiApp1.Services
 
         public static Task<(bool Success, string Message)> MarcarNotificacionLeidaAsync(int idNotificacion) =>
             SendAsync(HttpMethod.Put, $"notificacion/{idNotificacion}/leer");
+
+        public static Task<(bool Success, string Message)> MarcarTodasNotificacionesLeidasAsync() =>
+            SendAsync(HttpMethod.Put, "notificacion/leer-todas");
 
         public static Task<(bool Success, string Message)> EliminarNotificacionAsync(int id) =>
             SendAsync(HttpMethod.Delete, $"notificacion/{id}");

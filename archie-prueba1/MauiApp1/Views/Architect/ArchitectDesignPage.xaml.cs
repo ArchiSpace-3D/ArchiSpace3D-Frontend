@@ -34,9 +34,11 @@ public partial class ArchitectDesignPage : ContentPage
     {
         base.OnAppearing();
 
-        if (!_themeSubscribed && Application.Current != null)
+        if (!_themeSubscribed)
         {
-            Application.Current.RequestedThemeChanged += OnAppThemeChanged;
+            if (Application.Current != null)
+                Application.Current.RequestedThemeChanged += OnAppThemeChanged;
+            SignalRService.NotificacionRecibida += OnLiveSignalRNotificacion;
             _themeSubscribed = true;
         }
 
@@ -65,10 +67,25 @@ public partial class ArchitectDesignPage : ContentPage
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
-        if (_themeSubscribed && Application.Current != null)
+        if (_themeSubscribed)
         {
-            Application.Current.RequestedThemeChanged -= OnAppThemeChanged;
+            if (Application.Current != null)
+                Application.Current.RequestedThemeChanged -= OnAppThemeChanged;
+            SignalRService.NotificacionRecibida -= OnLiveSignalRNotificacion;
             _themeSubscribed = false;
+        }
+    }
+
+    private async void OnLiveSignalRNotificacion(NotificacionDto notif)
+    {
+        if (UserSession.ActiveProject == null || notif.Idproyecto != UserSession.ActiveProject.Idproyecto)
+            return;
+
+        if (string.Equals(notif.Tipo, "nueva_sugerencia", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(notif.Tipo, "estado_sugerencia", StringComparison.OrdinalIgnoreCase))
+        {
+            await CargarPinesSugerenciasAsync();
+            await UiHelper.ShowToastAsync(AppleToast, AppleToastMessage, notif.Mensaje);
         }
     }
 

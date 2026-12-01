@@ -14,6 +14,31 @@ namespace MauiApp1.Services
     public static class StudioDataService
     {
         /// <summary>
+        /// Carga proyectos y métricas en 1 sola llamada (GET api/proyecto/resumen) con fallback compatible
+        /// si el backend remoto aún no tiene desplegado el endpoint agregado.
+        /// </summary>
+        public static async Task<(bool Success, List<ProyectoDto> Proyectos, int SugerenciasPendientes, bool UsedSummaryEndpoint)> LoadProjectsFastAsync(bool architectStyle)
+        {
+            var resumenes = await ApiService.GetProyectosResumenAsync();
+            if (resumenes != null)
+            {
+                var proyectos = resumenes.Select(r => r.ToProyectoDto(architectStyle)).ToList();
+                int pendientes = resumenes.Sum(r => r.SugerenciasPendientes);
+                return (true, proyectos, pendientes, true);
+            }
+
+            var (ok, lista) = architectStyle
+                ? await ApiService.TryGetProyectosByArquitectoAsync(UserSession.Idusuario)
+                : await ApiService.TryGetProyectosByClienteAsync(UserSession.Idusuario);
+
+            if (!ok)
+                return (false, new List<ProyectoDto>(), 0, false);
+
+            var ordenados = lista.OrderByDescending(p => p.Idproyecto).ToList();
+            return (true, ordenados, 0, false);
+        }
+
+        /// <summary>
         /// Carga mediciones y sugerencias de múltiples proyectos en paralelo (máximo 4 solicitudes simultáneas)
         /// y actualiza ResumenActividad en cada ProyectoDto.
         /// </summary>

@@ -14,6 +14,7 @@ public partial class ArchitectDashboardPage : ContentPage
     private FileResult? _imagenProyectoSeleccionada;
     private FileResult? _imagenEditProyectoSeleccionada;
     private bool _subscribedEvents;
+    private bool _usedSummaryEndpoint;
 
     public ArchitectDashboardPage()
     {
@@ -46,7 +47,8 @@ public partial class ArchitectDashboardPage : ContentPage
             MainScroll.TranslateToAsync(0, 0, 380, Easing.CubicOut)
         );
 
-        _ = CargarResumenesYMetricasAsync();
+        if (!_usedSummaryEndpoint)
+            _ = CargarResumenesYMetricasAsync();
         _ = ConectarSalasSignalRAsync();
         await CargarBadgeNotificacionesAsync();
     }
@@ -73,13 +75,24 @@ public partial class ArchitectDashboardPage : ContentPage
         try
         {
             await CargarEstudioAsync();
-            await CargarResumenesYMetricasAsync();
+            if (!_usedSummaryEndpoint)
+                await CargarResumenesYMetricasAsync();
             await CargarBadgeNotificacionesAsync();
         }
         finally
         {
             StudioRefreshView.IsRefreshing = false;
         }
+    }
+
+    private async void OnRetryLoadTapped(object? sender, TappedEventArgs e)
+    {
+        UiHelper.HapticClick();
+        await CargarEstudioAsync();
+        if (!_usedSummaryEndpoint)
+            _ = CargarResumenesYMetricasAsync();
+        _ = ConectarSalasSignalRAsync();
+        await CargarBadgeNotificacionesAsync();
     }
 
     private async void OnNotificacionTiempoReal(NotificacionDto notif)
@@ -95,13 +108,23 @@ public partial class ArchitectDashboardPage : ContentPage
     // ====================== CARGA Y FILTRADO ======================
     private async Task CargarEstudioAsync()
     {
-        _todosProyectos.Clear();
-        try
+        var (ok, list, pendientes, usedSummary) = await StudioDataService.LoadProjectsFastAsync(architectStyle: true);
+        _usedSummaryEndpoint = usedSummary;
+        NetworkErrorBanner.IsVisible = !ok;
+
+        if (!ok)
         {
-            var list = await ApiService.GetProyectosByArquitectoAsync(UserSession.Idusuario);
-            _todosProyectos.AddRange(list.OrderByDescending(p => p.Idproyecto));
+            if (_todosProyectos.Count == 0)
+            {
+                ActualizarKpisBase();
+                ActualizarSpotlight();
+                AplicarFiltros();
+            }
+            return;
         }
-        catch { }
+
+        _todosProyectos.Clear();
+        _todosProyectos.AddRange(list);
 
         if (UserSession.ActiveProject != null)
         {
@@ -114,6 +137,8 @@ public partial class ArchitectDashboardPage : ContentPage
         }
 
         ActualizarKpisBase();
+        if (usedSummary)
+            LblKpiSugerencias.Text = pendientes.ToString();
         ActualizarSpotlight();
         AplicarFiltros();
     }

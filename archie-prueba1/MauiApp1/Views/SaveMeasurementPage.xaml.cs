@@ -72,15 +72,6 @@ namespace MauiApp1.Views
             CalculateTotal();
         }
 
-        private static decimal ParseDecimalOrDefault(string? input, decimal defaultValue)
-        {
-            if (string.IsNullOrWhiteSpace(input)) return defaultValue;
-            string clean = input.Replace(",", ".").Trim();
-            if (decimal.TryParse(clean, NumberStyles.Any, CultureInfo.InvariantCulture, out decimal val))
-                return val;
-            return defaultValue;
-        }
-
         private void CalculateTotal()
         {
             if (VecesEntry == null) return;
@@ -92,15 +83,15 @@ namespace MauiApp1.Views
 
             decimal largo = 1m;
             if (LargoEntry != null && LargoEntry.IsEnabled)
-                largo = ParseDecimalOrDefault(LargoEntry.Text, 0m);
+                largo = UiHelper.ParseDecimal(LargoEntry.Text, 0m);
 
             decimal ancho = 1m;
             if (AnchoContainer != null && AnchoContainer.IsVisible)
-                ancho = ParseDecimalOrDefault(AnchoEntry.Text, 1m);
+                ancho = UiHelper.ParseDecimal(AnchoEntry.Text, 0m);
 
             decimal alto = 1m;
             if (AltoContainer != null && AltoContainer.IsVisible)
-                alto = ParseDecimalOrDefault(AltoEntry.Text, 1m);
+                alto = UiHelper.ParseDecimal(AltoEntry.Text, 0m);
 
             _total = veces * largo * ancho * alto;
             if (_esDeduccion) _total *= -1;
@@ -124,7 +115,7 @@ namespace MauiApp1.Views
             decimal largo = 1m;
             if (LargoEntry.IsEnabled)
             {
-                largo = ParseDecimalOrDefault(LargoEntry.Text, 0m);
+                largo = UiHelper.ParseDecimal(LargoEntry.Text, 0m);
                 if (largo <= 0m)
                 {
                     await AlertService.ShowAlertAsync("Medida requerida", "Ingresa un largo mayor a 0 metros.", "Entendido");
@@ -132,8 +123,27 @@ namespace MauiApp1.Views
                 }
             }
 
-            decimal ancho = AnchoContainer.IsVisible ? ParseDecimalOrDefault(AnchoEntry.Text, 1m) : 1m;
-            decimal alto = AltoContainer.IsVisible ? ParseDecimalOrDefault(AltoEntry.Text, 1m) : 1m;
+            decimal ancho = 1m;
+            if (AnchoContainer.IsVisible)
+            {
+                ancho = UiHelper.ParseDecimal(AnchoEntry.Text, 0m);
+                if (ancho <= 0m)
+                {
+                    await AlertService.ShowAlertAsync("Ancho requerido", "Ingresa un ancho mayor a 0 metros.", "Entendido");
+                    return;
+                }
+            }
+
+            decimal alto = 1m;
+            if (AltoContainer.IsVisible)
+            {
+                alto = UiHelper.ParseDecimal(AltoEntry.Text, 0m);
+                if (alto <= 0m)
+                {
+                    await AlertService.ShowAlertAsync("Alto requerido", "Ingresa un alto mayor a 0 metros.", "Entendido");
+                    return;
+                }
+            }
 
             _total = veces * largo * ancho * alto;
             if (_esDeduccion) _total *= -1;

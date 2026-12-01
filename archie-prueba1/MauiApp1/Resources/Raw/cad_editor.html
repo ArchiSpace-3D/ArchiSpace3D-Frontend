@@ -1804,19 +1804,37 @@
             } catch (e) { showToast("Error leyendo DXF"); }
         };
 
-        // ==================== MOTOR 3D ARQUITECTÓNICO PRO (THREE.JS) ====================
+        // ==================== MOTOR 3D ARQUITECTÓNICO PRO (THREE.JS OFFLINE + FALLBACK CDN) ====================
+        function loadScriptWithFallback(primarySrc, fallbackSrc, onLoad, onError) {
+            const s = document.createElement('script');
+            s.src = primarySrc;
+            s.onload = onLoad;
+            s.onerror = () => {
+                if (!fallbackSrc) { onError && onError(); return; }
+                const fb = document.createElement('script');
+                fb.src = fallbackSrc;
+                fb.onload = onLoad;
+                fb.onerror = onError;
+                document.head.appendChild(fb);
+            };
+            document.head.appendChild(s);
+        }
+
         function loadThreeJs(callback, onError) {
             if (window.THREE && window.THREE.OrbitControls) { callback(); return; }
-            const s1 = document.createElement('script');
-            s1.src = "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js";
-            s1.onload = () => {
-                const s2 = document.createElement('script');
-                s2.src = "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js";
-                s2.onload = callback; s2.onerror = onError;
-                document.head.appendChild(s2);
-            };
-            s1.onerror = onError;
-            document.head.appendChild(s1);
+            loadScriptWithFallback(
+                "three.min.js",
+                "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js",
+                () => {
+                    loadScriptWithFallback(
+                        "OrbitControls.js",
+                        "https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js",
+                        callback,
+                        onError
+                    );
+                },
+                onError
+            );
         }
 
         function init3D() {

@@ -67,36 +67,17 @@ public partial class SpacesPage : ContentPage
         EntryAncho.Text = "";
         EntryAlto.Text = "2.5";
 
-        SheetBackdrop.IsVisible = true;
         SheetBackdrop.InputTransparent = false;
-        await SheetBackdrop.FadeToAsync(1, 200);
-        NewSpaceSheet.IsVisible = true;
-        await NewSpaceSheet.TranslateToAsync(0, 0, 250, Easing.SpringOut);
-        await NewSpaceSheet.FadeToAsync(1, 250);
+        await UiHelper.OpenSheetAsync(SheetBackdrop, NewSpaceSheet);
     }
 
-    private async void OnCloseSheetClicked(object? sender, EventArgs e)
-    {
+    private async void OnCloseSheetClicked(object? sender, EventArgs e) =>
         await CloseSheetAsync();
-    }
 
     private async Task CloseSheetAsync()
     {
         SheetBackdrop.InputTransparent = true;
-        await Task.WhenAll(
-            NewSpaceSheet.TranslateToAsync(0, 500, 250, Easing.CubicIn),
-            NewSpaceSheet.FadeToAsync(0, 250),
-            SheetBackdrop.FadeToAsync(0, 200)
-        );
-        NewSpaceSheet.IsVisible = false;
-        SheetBackdrop.IsVisible = false;
-    }
-
-    private static decimal ParseDecimalSafe(string? val)
-    {
-        if (string.IsNullOrWhiteSpace(val)) return 0;
-        val = val.Replace(",", ".");
-        return decimal.TryParse(val, NumberStyles.Any, CultureInfo.InvariantCulture, out var result) ? result : 0;
+        await UiHelper.CloseSheetAsync(SheetBackdrop, NewSpaceSheet, 500);
     }
 
     private async void OnSubmitSpaceClicked(object? sender, EventArgs e)
@@ -109,15 +90,15 @@ public partial class SpacesPage : ContentPage
             return;
         }
 
-        decimal alto = ParseDecimalSafe(EntryAlto.Text);
+        decimal alto = UiHelper.ParseDecimal(EntryAlto.Text, 2.5m);
         if (alto <= 0) alto = 2.5m;
 
         var req = new CrearEspacioFisicoRequest
         {
             Idproyecto = _idProyecto,
             Descripcion = EntryDesc.Text.Trim(),
-            Largoaproximado = ParseDecimalSafe(EntryLargo.Text),
-            Anchoaproximado = ParseDecimalSafe(EntryAncho.Text),
+            Largoaproximado = UiHelper.ParseDecimal(EntryLargo.Text, 0m),
+            Anchoaproximado = UiHelper.ParseDecimal(EntryAncho.Text, 0m),
             Altoaproximado = alto,
             Puntosreferencia = "[]"
         };

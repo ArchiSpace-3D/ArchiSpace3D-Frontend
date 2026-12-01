@@ -25,7 +25,15 @@ namespace MauiApp1.Services
                 _cachedCadHtml = await reader.ReadToEndAsync();
             }
 
-            return new HtmlWebViewSource { Html = _cachedCadHtml };
+            return new HtmlWebViewSource
+            {
+                Html = _cachedCadHtml,
+#if ANDROID
+                BaseUrl = "file:///android_asset/"
+#elif IOS || MACCATALYST
+                BaseUrl = Foundation.NSBundle.MainBundle.BundlePath + "/"
+#endif
+            };
         }
 
         public static string ToUtf8Base64(string text) =>

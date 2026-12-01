@@ -8,6 +8,7 @@ public partial class DashboardPage : ContentPage
 {
     private readonly ObservableCollection<ProyectoDto> _proyectos = new();
     private bool _subscribedEvents;
+    private bool _usedSummaryEndpoint;
 
     public DashboardPage()
     {
@@ -35,7 +36,8 @@ public partial class DashboardPage : ContentPage
             MainScroll.TranslateToAsync(0, 0, 500, Easing.CubicOut)
         );
 
-        _ = CargarResumenesActividadAsync();
+        if (!_usedSummaryEndpoint)
+            _ = CargarResumenesActividadAsync();
         _ = ConectarSalasSignalRAsync();
         await CargarNotificacionesDashAsync();
     }
@@ -248,20 +250,31 @@ public partial class DashboardPage : ContentPage
         catch { }
     }
 
+    private async void OnRetryLoadTapped(object? sender, TappedEventArgs e)
+    {
+        UiHelper.HapticClick();
+        await CargarProyectosAsync();
+        LoadRooms();
+        if (!_usedSummaryEndpoint)
+            _ = CargarResumenesActividadAsync();
+        _ = ConectarSalasSignalRAsync();
+        await CargarNotificacionesDashAsync();
+    }
+
     // ====================== PROYECTOS DEL CLIENTE ======================
     private async Task CargarProyectosAsync()
     {
+        var (ok, list, _, usedSummary) = await StudioDataService.LoadProjectsFastAsync(architectStyle: false);
+        _usedSummaryEndpoint = usedSummary;
+        NetworkErrorBanner.IsVisible = !ok;
+        if (!ok) return;
+
         _proyectos.Clear();
-        try
+        foreach (var prj in list)
         {
-            var list = await ApiService.GetProyectosByClienteAsync(UserSession.Idusuario);
-            foreach (var prj in list)
-            {
-                prj.EsDestacado = Preferences.Default.Get($"fav_project_{UserSession.Idusuario}_{prj.Idproyecto}", false);
-                _proyectos.Add(prj);
-            }
+            prj.EsDestacado = Preferences.Default.Get($"fav_project_{UserSession.Idusuario}_{prj.Idproyecto}", false);
+            _proyectos.Add(prj);
         }
-        catch { }
     }
 
     private Task CargarResumenesActividadAsync() =>
@@ -279,37 +292,95 @@ public partial class DashboardPage : ContentPage
         bool isDark = UiHelper.IsDarkTheme();
         if (list == null) return;
 
-        foreach (var n in list.Take(3))
+        foreach (var n in list.OrderByDescending(x => x.Fechaenvio).Take(3))
         {
-            var textStack = new VerticalStackLayout { Spacing = 2, VerticalOptions = LayoutOptions.Center };
+            var iconBadge = new Border
+            {
+                WidthRequest = 38,
+                HeightRequest = 38,
+                BackgroundColor = n.IconoBgColor,
+                StrokeThickness = 0,
+                VerticalOptions = LayoutOptions.Center,
+                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 12 },
+                Content = new Image
+                {
+                    Source = n.IconoSvg,
+                    WidthRequest = 18,
+                    HeightRequest = 18,
+                    HorizontalOptions = LayoutOptions.Center,
+                    VerticalOptions = LayoutOptions.Center
+                }
+            };
+
+            var titleRow = new Grid
+            {
+                ColumnDefinitions =
+                {
+                    new ColumnDefinition(GridLength.Auto),
+                    new ColumnDefinition(GridLength.Star),
+                    new ColumnDefinition(GridLength.Auto)
+                },
+                ColumnSpacing = 6
+            };
+            if (n.EsNoLeida)
+            {
+                titleRow.Add(new BoxView
+                {
+                    WidthRequest = 7,
+                    HeightRequest = 7,
+                    CornerRadius = 3.5,
+                    Color = Color.FromArgb("#007AFF"),
+                    VerticalOptions = LayoutOptions.Center
+                }, 0, 0);
+            }
+            titleRow.Add(new Label
+            {
+                Text = n.TituloLegible,
+                FontSize = 13,
+                FontAttributes = FontAttributes.Bold,
+                LineBreakMode = LineBreakMode.TailTruncation,
+                TextColor = Color.FromArgb(isDark ? "#FFFFFF" : "#000000"),
+                VerticalOptions = LayoutOptions.Center
+            }, 1, 0);
+            titleRow.Add(new Label
+            {
+                Text = n.TiempoRelativo,
+                FontSize = 11,
+                TextColor = Color.FromArgb("#8E8E93"),
+                VerticalOptions = LayoutOptions.Center
+            }, 2, 0);
+
+            var textStack = new VerticalStackLayout { Spacing = 3, VerticalOptions = LayoutOptions.Center };
+            textStack.Children.Add(titleRow);
             textStack.Children.Add(new Label
             {
                 Text = n.Mensaje,
-                FontSize = 13,
-                FontAttributes = FontAttributes.Bold,
-                TextColor = Color.FromArgb(isDark ? "#F8FAFC" : "#001D39")
-            });
-            textStack.Children.Add(new Label
-            {
-                Text = n.FechaFormateada,
-                FontSize = 11,
-                TextColor = Color.FromArgb(isDark ? "#94A3B8" : "#6EA2B3")
+                FontSize = 12,
+                LineBreakMode = LineBreakMode.TailTruncation,
+                MaxLines = 2,
+                TextColor = Color.FromArgb(isDark ? "#EBEBF5" : "#3C3C43")
             });
 
             var row = new Grid
             {
-                ColumnDefinitions = new ColumnDefinitionCollection { new ColumnDefinition { Width = GridLength.Star } },
-                Padding = new Thickness(15)
+                ColumnDefinitions =
+                {
+                    new ColumnDefinition(GridLength.Auto),
+                    new ColumnDefinition(GridLength.Star)
+                },
+                ColumnSpacing = 12,
+                Padding = new Thickness(14, 12)
             };
-            row.Children.Add(textStack);
+            row.Add(iconBadge, 0, 0);
+            row.Add(textStack, 1, 0);
 
             var card = new Border
             {
                 BackgroundColor = Color.FromArgb(isDark ? "#1C1C1E" : "#FFFFFF"),
-                Stroke = Color.FromArgb(isDark ? "#2C2C2E" : "#E2E8F0"),
-                StrokeThickness = 1,
+                Stroke = Color.FromArgb(isDark ? "#2C2C2E" : "#E5E5EA"),
+                StrokeThickness = 0.8,
                 Margin = new Thickness(0, 0, 0, 10),
-                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(12) },
+                StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = new CornerRadius(16) },
                 Content = row
             };
             card.GestureRecognizers.Add(new TapGestureRecognizer
