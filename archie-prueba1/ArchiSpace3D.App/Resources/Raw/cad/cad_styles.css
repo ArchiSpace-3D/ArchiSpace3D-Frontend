@@ -1,0 +1,234 @@
+:root {
+    --bg-color: #F2F2F7;
+    --dialog-bg: rgba(255, 255, 255, 0.96);
+    --dialog-text: #000000;
+    --dialog-sub: #6E6E73;
+    --input-bg: #F2F2F7;
+    --input-border: rgba(0, 122, 255, 0.45);
+    --accent: #007AFF;
+    --divider: #E5E5EA;
+}
+
+body.dark {
+    --bg-color: #0D0E12;
+    --dialog-bg: rgba(28, 28, 30, 0.96);
+    --dialog-text: #FFFFFF;
+    --dialog-sub: #AEAEB2;
+    --input-bg: #2C2C2E;
+    --input-border: rgba(10, 132, 255, 0.55);
+    --accent: #0A84FF;
+    --divider: #38383A;
+}
+
+body.pick {
+    --bg-color: #D8D8DD;
+}
+
+body.dark.pick {
+    --bg-color: #090A0D;
+}
+
+* {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+}
+
+body, html {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background-color: var(--bg-color);
+    touch-action: none;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+}
+
+#canvas-container, #three-container {
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    top: 0;
+    left: 0;
+}
+
+#canvas-container { z-index: 1; }
+#three-container { z-index: 2; display: none; }
+
+canvas {
+    display: block;
+    touch-action: none;
+}
+
+#measure-dialog {
+    display: none;
+    position: absolute;
+    top: 52%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    background: var(--dialog-bg);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    color: var(--dialog-text);
+    padding: 18px;
+    border-radius: 22px;
+    width: min(326px, 88vw);
+    max-height: 74vh;
+    overflow-y: auto;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.28);
+    border: 1px solid var(--divider);
+    z-index: 25;
+    text-align: left;
+}
+
+#measure-dialog h3 {
+    margin: 0 0 3px 0;
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--dialog-text);
+    text-align: center;
+}
+
+#measure-dialog p {
+    margin: 0 0 14px 0;
+    font-size: 12px;
+    color: var(--dialog-sub);
+    text-align: center;
+}
+
+#measure-dialog label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+    text-transform: uppercase;
+    color: var(--dialog-sub);
+    display: block;
+    margin: 10px 0 5px 2px;
+}
+
+#measure-dialog input {
+    padding: 10px 12px;
+    font-size: 15px;
+    border: 1px solid var(--input-border);
+    background: var(--input-bg);
+    color: var(--dialog-text);
+    border-radius: 12px;
+    text-align: center;
+    width: 100%;
+    outline: none;
+}
+
+.dim-row {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+}
+
+.dim-row input { flex: 1; }
+
+.preset-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+}
+
+.preset-chip {
+    padding: 5px 10px;
+    border-radius: 9px;
+    border: none;
+    background: var(--input-bg);
+    color: var(--dialog-text);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.quick-ops {
+    display: flex;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.btn-op {
+    flex: 1;
+    padding: 9px 10px;
+    background: var(--input-bg);
+    color: var(--accent);
+    border: none;
+    border-radius: 11px;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.btn-row {
+    display: flex;
+    gap: 8px;
+    margin-top: 14px;
+}
+
+.btn-primary {
+    flex: 1;
+    padding: 11px 14px;
+    background: var(--accent);
+    color: #FFFFFF;
+    border: none;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.btn-secondary {
+    flex: 1;
+    padding: 11px 14px;
+    background: var(--input-bg);
+    color: var(--dialog-text);
+    border: none;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.btn-danger {
+    width: 100%;
+    padding: 10px 14px;
+    background: rgba(255, 59, 48, 0.12);
+    color: #FF3B30;
+    border: none;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    margin-top: 8px;
+}
+
+#toast {
+    position: absolute;
+    top: 152px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(28, 28, 30, 0.92);
+    color: #FFFFFF;
+    padding: 9px 16px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: 600;
+    z-index: 30;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.22s ease;
+    white-space: nowrap;
+    max-width: 82vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+body.dark #toast {
+    background: rgba(242, 242, 247, 0.95);
+    color: #000000;
+}

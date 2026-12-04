@@ -1,0 +1,228 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:ArchiSpace3D.Controls"
+             x:Class="ArchiSpace3D.Views.DesignPage"
+             NavigationPage.HasNavigationBar="False"
+             BackgroundColor="{AppThemeBinding Light=#F4F6F8, Dark=#121212}">
+
+    <Grid RowDefinitions="Auto,*,Auto">
+        <!-- Visor 2D/3D CAD de solo lectura para Cliente -->
+        <WebView x:Name="ViewerWebView"
+                 Grid.Row="0"
+                 Grid.RowSpan="3"
+                 ZIndex="0"
+                 StyleId="CadEditorWebView"
+                 HorizontalOptions="Fill"
+                 VerticalOptions="Fill"
+                 Navigating="OnWebViewNavigating"
+                 Navigated="OnWebViewNavigated" />
+
+        <!-- Barra superior Cliente -->
+        <Border x:Name="ClientTopBar"
+                Grid.Row="0"
+                ZIndex="5"
+                BackgroundColor="{AppThemeBinding Light=#F5FFFFFF, Dark=#F51C1C1E}"
+                Stroke="{AppThemeBinding Light=#DDE2EB, Dark=#2C2C32}"
+                StrokeThickness="1"
+                HorizontalOptions="Fill"
+                VerticalOptions="Start"
+                Margin="16,38,16,6"
+                Padding="12,11">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="20"/>
+            </Border.StrokeShape>
+            <Border.Shadow>
+                <Shadow Brush="#000000" Opacity="0.06" Offset="0,3" Radius="10"/>
+            </Border.Shadow>
+
+            <Grid ColumnDefinitions="36,*,36" ColumnSpacing="6">
+                <Border WidthRequest="36" HeightRequest="36" StrokeThickness="0" BackgroundColor="Transparent" VerticalOptions="Center">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnBackClicked"/>
+                    </Border.GestureRecognizers>
+                    <Image Source="{AppThemeBinding Light=ic_back.svg, Dark=ic_back_white.svg}"
+                           WidthRequest="22" HeightRequest="22" HorizontalOptions="Center" VerticalOptions="Center"/>
+                </Border>
+
+                <VerticalStackLayout Grid.Column="1" HorizontalOptions="Center" VerticalOptions="Center" Spacing="2">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" HorizontalOptions="Center">
+                        <Label x:Name="ClientTitleLabel"
+                               Grid.Column="0"
+                               Text="Proyecto"
+                               FontSize="16"
+                               FontAttributes="Bold"
+                               LineBreakMode="TailTruncation"
+                               MaxLines="1"
+                               VerticalOptions="Center"
+                               TextColor="{AppThemeBinding Light=#1F2A44, Dark=#FFFFFF}"/>
+                        <Image x:Name="ClientChevron"
+                               Grid.Column="1"
+                               Source="{AppThemeBinding Light=ic_client_chevron.svg, Dark=ic_client_chevron_white.svg}"
+                               WidthRequest="15" HeightRequest="15" VerticalOptions="Center"/>
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnProjectSelectorTapped"/>
+                        </Grid.GestureRecognizers>
+                    </Grid>
+
+                    <Label x:Name="ClientSubtitleLabel"
+                           Text="Solo lectura"
+                           FontSize="12"
+                           MaxLines="1"
+                           LineBreakMode="TailTruncation"
+                           HorizontalOptions="Center"
+                           TextColor="{AppThemeBinding Light=#5B6478, Dark=#94A3B8}">
+                        <Label.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnClientSubtitleTapped"/>
+                        </Label.GestureRecognizers>
+                    </Label>
+                </VerticalStackLayout>
+            </Grid>
+        </Border>
+
+        <!-- Zona central de controles flotantes sin colisiones -->
+        <Grid Grid.Row="1"
+              ZIndex="5"
+              InputTransparent="True"
+              CascadeInputTransparent="False">
+
+            <!-- Botones flotantes: 3D/2D y sugerencias por zona -->
+            <VerticalStackLayout x:Name="ClientFabs"
+                                 Spacing="12"
+                                 HorizontalOptions="End"
+                                 VerticalOptions="End"
+                                 Margin="0,0,16,12">
+                <ImageButton x:Name="BtnClient3D"
+                             Source="ic_client_3d.svg"
+                             Padding="12" WidthRequest="48" HeightRequest="48" CornerRadius="24"
+                             BackgroundColor="{AppThemeBinding Light=#E6ECFB, Dark=#26304F}"
+                             Clicked="OnToggle3DClicked">
+                    <ImageButton.Shadow>
+                        <Shadow Brush="#3B5FB5" Opacity="0.18" Offset="0,3" Radius="8"/>
+                    </ImageButton.Shadow>
+                </ImageButton>
+                <ImageButton x:Name="BtnClientSugerir"
+                             Source="ic_client_suggest.svg"
+                             Padding="12" WidthRequest="48" HeightRequest="48" CornerRadius="24"
+                             BackgroundColor="{AppThemeBinding Light=#E6ECFB, Dark=#26304F}"
+                             Clicked="OnClientSugerirClicked">
+                    <ImageButton.Shadow>
+                        <Shadow Brush="#3B5FB5" Opacity="0.18" Offset="0,3" Radius="8"/>
+                    </ImageButton.Shadow>
+                </ImageButton>
+            </VerticalStackLayout>
+
+            <!-- Modal de solicitud de cambio geolocalizada -->
+            <Border x:Name="RequestPanel"
+                    IsVisible="False"
+                    BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C1C1E}"
+                    StrokeThickness="0"
+                    HorizontalOptions="Fill"
+                    VerticalOptions="End"
+                    Margin="16,0,16,14"
+                    Padding="16,14,16,16">
+                <Border.StrokeShape>
+                    <RoundRectangle CornerRadius="22"/>
+                </Border.StrokeShape>
+                <Border.Shadow>
+                    <Shadow Brush="#000000" Opacity="0.12" Offset="0,4" Radius="12"/>
+                </Border.Shadow>
+
+                <VerticalStackLayout Spacing="12">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                        <Image Source="{AppThemeBinding Light=ic_client_pin.svg, Dark=ic_client_pin_white.svg}"
+                               WidthRequest="18" HeightRequest="18" VerticalOptions="Center"/>
+                        <Label x:Name="RequestZoneLabel"
+                               Grid.Column="1"
+                               Text="Sin zona seleccionada"
+                               FontSize="16"
+                               FontAttributes="Bold"
+                               LineBreakMode="TailTruncation"
+                               MaxLines="1"
+                               VerticalOptions="Center"
+                               TextColor="{AppThemeBinding Light=#1F2A44, Dark=#FFFFFF}"/>
+                        <ImageButton Grid.Column="2"
+                                     Source="{AppThemeBinding Light=ic_client_close.svg, Dark=ic_client_close_white.svg}"
+                                     Padding="8" WidthRequest="34" HeightRequest="34"
+                                     BackgroundColor="Transparent"
+                                     Clicked="OnRequestCloseClicked"/>
+                    </Grid>
+
+                    <Border BackgroundColor="{AppThemeBinding Light=#F3F5FA, Dark=#26262B}"
+                            Stroke="{AppThemeBinding Light=#D9DEE8, Dark=#38383F}"
+                            StrokeThickness="1"
+                            Padding="12,6">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="12"/>
+                        </Border.StrokeShape>
+                        <Editor x:Name="RequestEditor"
+                                Placeholder="Describe el cambio que necesitas..."
+                                PlaceholderColor="#8A93A6"
+                                HeightRequest="64"
+                                FontSize="14"
+                                MaxLength="500"
+                                BackgroundColor="Transparent"
+                                TextColor="{AppThemeBinding Light=#1F2A44, Dark=#FFFFFF}"/>
+                    </Border>
+
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <ImageButton x:Name="BtnRequestPhoto"
+                                     Source="{AppThemeBinding Light=ic_client_camera.svg, Dark=ic_client_camera_white.svg}"
+                                     Padding="12" WidthRequest="48" HeightRequest="48" CornerRadius="14"
+                                     BackgroundColor="{AppThemeBinding Light=#F0F2F7, Dark=#2C2C32}"
+                                     Clicked="OnRequestPhotoClicked"/>
+                        <Button x:Name="BtnRequestSend"
+                                Grid.Column="1"
+                                Text="Enviar"
+                                ImageSource="ic_client_arrow.svg"
+                                ContentLayout="Right,8"
+                                FontSize="15"
+                                FontAttributes="Bold"
+                                TextColor="#1F2A44"
+                                BackgroundColor="#D3E0FA"
+                                CornerRadius="14"
+                                HeightRequest="48"
+                                Clicked="OnRequestSendClicked"/>
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
+
+        <controls:FloatingTabBar x:Name="BottomTabBar" Grid.Row="2" ZIndex="5" SelectedIndex="1" />
+
+        <!-- Fondo transparente para cerrar el desplegable al tocar fuera -->
+        <Grid x:Name="ClientBackdrop"
+              Grid.Row="0" Grid.RowSpan="3"
+              ZIndex="15"
+              BackgroundColor="#33000000"
+              IsVisible="False">
+            <Grid.GestureRecognizers>
+                <TapGestureRecognizer Tapped="OnDropdownBackdropTapped"/>
+            </Grid.GestureRecognizers>
+        </Grid>
+
+        <!-- Desplegable de proyectos vinculados -->
+        <Border x:Name="ProjectDropdown"
+                Grid.Row="1"
+                ZIndex="25"
+                IsVisible="False"
+                BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C1C1E}"
+                Stroke="{AppThemeBinding Light=#DDE2EB, Dark=#2C2C32}"
+                StrokeThickness="1"
+                HorizontalOptions="Fill"
+                VerticalOptions="Start"
+                Margin="16,2,16,0"
+                Padding="6"
+                MaximumHeightRequest="280">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="16"/>
+            </Border.StrokeShape>
+            <Border.Shadow>
+                <Shadow Brush="#000000" Opacity="0.16" Offset="0,6" Radius="14"/>
+            </Border.Shadow>
+            <ScrollView>
+                <VerticalStackLayout x:Name="ProjectListHost" Spacing="2"/>
+            </ScrollView>
+        </Border>
+    </Grid>
+</ContentPage>

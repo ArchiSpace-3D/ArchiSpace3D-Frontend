@@ -1,27 +1,29 @@
-﻿# ArchiSpace3D Frontend (MAUI)
+﻿# ArchiSpace3D Frontend (.NET MAUI)
 
-ArchiSpace3D es una plataforma innovadora diseñada para arquitectos y clientes, que permite gestionar proyectos, organizar mediciones y visualizar espacios físicos mediante Realidad Aumentada (AR).
+**ArchiSpace3D.App** es la aplicación móvil multiplataforma de ArchiSpace3D diseñada con interfaces diferenciadas para **Arquitectos** (estilo Apple Cupertino Studio) y **Clientes** (feed visual y visor interactivo de planos), con editor CAD 2D/3D integrado, mediciones AR y notificaciones en tiempo real.
+
+## Estructura del Proyecto (`archie-prueba1/`)
+
+* `ArchiSpace3D.slnx` — Solución principal.
+* `ArchiSpace3D.App/` — Proyecto .NET 10 MAUI (`RootNamespace: ArchiSpace3D`, `AssemblyName: ArchiSpace3D.App`).
+  * `Models/` — Modelos de dominio separados (`AuthModels`, `ProyectoModels`, `DisenoModels`, `MedicionModels`, `ColaboracionModels`, `SugerenciaItem`, `JsonConverters`).
+  * `Services/` y `Services/Api/` — Cliente API modular en clases parciales (`Core`, `Auth`, `Proyectos`, `Colaboracion`), `SignalRService`, `FirebasePushService`, `SystemNotificationService`, `CadBridgeService`, `StudioDataService`, `UiHelper`, `UserSession`.
+  * `Helpers/` — `UiCardFactory` para componentes UI dinámicos reutilizables.
+  * `Controls/` — Barras de navegación `ArchitectTabBar` y `FloatingTabBar`.
+  * `Views/` y `Views/Architect/` — Vistas XAML y parciales de código detrás por rol (Estudio, CAD 2D/3D, Clientes, Medición AR, Perfil, Notificaciones y Sugerencias).
+  * `Resources/Raw/cad/` — Motor CAD 2D/3D modular (`cad_styles.css`, `cad_core.js`, `cad_input.js`, `cad_render2d.js`, `cad_dxf.js`, `cad_engine3d.js`, `cad_templates.js`, `cad_interop.js`) + `three.min.js` y `OrbitControls.js` offline.
 
 ## Características Principales
 
-*   **Diseño Moderno (Apple Style):** Interfaz limpia, minimalista y completamente responsiva, con animaciones fluidas a 60FPS (Fade In, Slide Up) y diseño adaptativo con soporte para Modo Oscuro y Modo Claro.
-*   **Regla AR Integrada (WebXR Markerless):** Herramienta de medición 3D de alta precisión que escanea superficies físicas (pisos, paredes) y permite dibujar mediciones flotantes en el espacio real. Implementada con Three.js y WebXR (Hit-Test), funcionando 100% sin necesidad de marcadores físicos (códigos impresos).
-*   **Autenticación Robusta:** Inicio de sesión y registro seguros, enlazados a Supabase PostgreSQL y autenticación .NET Core.
-*   **Gestión de Proyectos:** Los Arquitectos pueden crear, editar, eliminar y generar códigos de vinculación de proyectos. Los Clientes pueden unirse a proyectos mediante estos códigos.
-*   **Perfiles de Usuario:** Actualización y sincronización de datos de perfil, incluyendo carga de avatar almacenado de forma remota.
+* **Arquitectura por Roles:** Shell y experiencia dedicada para Arquitecto y Cliente con soporte completo de Modo Claro y Modo Oscuro.
+* **Editor y Visor CAD 2D/3D Offline:** Trazado de muros, habitaciones, mobiliario, importación DXF, pines de sugerencias geolocalizados, historial de versiones y render 3D con Three.js local.
+* **Notificaciones Nativas y en Tiempo Real:** Push FCM (canal Android de alta prioridad `archispace_alerts_high`), SignalR con deduplicación automática y apertura directa al tocar la notificación.
+* **Mediciones AR y Manuales:** Captura de distancias y cómputos técnicos vinculados por proyecto.
 
-## Tecnologías Utilizadas
+## Compilación y Ejecución
 
-*   **.NET MAUI:** Framework de frontend multiplataforma (probado exhaustivamente en Android).
-*   **C# & XAML:** Estructura y lógica de las vistas.
-*   **Three.js & WebXR:** Motor 3D empotrado para la experiencia de Realidad Aumentada.
-*   **REST APIs:** Comunicación en tiempo real con el backend (ASP.NET Core).
-
-## Instrucciones de Compilación y Ejecución
-
-1.  Abre la carpeta del proyecto en **Visual Studio 2022** (asegúrate de tener instalada la carga de trabajo de .NET MAUI).
-2.  Restaura los paquetes NuGet.
-3.  Selecciona tu dispositivo de destino (Ej. Emulador de Android o un dispositivo físico por USB).
-4.  Presiona **Ejecutar** (F5) para iniciar la compilación y la depuración en vivo.
-
-> **Nota para Pruebas AR:** La función de medición (Regla) requiere que el dispositivo Android físico soporte **ARCore** y tenga instalado **Google Play Services for AR**.
+1. Abre `archie-prueba1/ArchiSpace3D.slnx` en Visual Studio (con la carga de trabajo **.NET MAUI** y .NET 10 SDK) o compila desde CLI:
+   ```powershell
+   dotnet build archie-prueba1/ArchiSpace3D.slnx -f net10.0-android
+   ```
+2. Selecciona un emulador o dispositivo Android físico y ejecuta la aplicación.

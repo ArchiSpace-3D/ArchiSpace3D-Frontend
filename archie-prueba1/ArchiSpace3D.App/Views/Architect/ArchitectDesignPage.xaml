@@ -1,0 +1,610 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:controls="clr-namespace:ArchiSpace3D.Controls"
+             x:Class="ArchiSpace3D.Views.Architect.ArchitectDesignPage"
+             NavigationPage.HasNavigationBar="False"
+             BackgroundColor="{AppThemeBinding Light=#F2F2F7, Dark=#0D0E12}">
+
+    <Grid RowDefinitions="Auto,*,Auto,Auto">
+        <!-- Lienzo CAD 2D/3D pantalla completa -->
+        <WebView x:Name="ViewerWebView"
+                 Grid.Row="0"
+                 Grid.RowSpan="4"
+                 ZIndex="0"
+                 StyleId="CadEditorWebView"
+                 HorizontalOptions="Fill"
+                 VerticalOptions="Fill"
+                 Navigating="OnWebViewNavigating"
+                 Navigated="OnWebViewNavigated" />
+
+        <!-- ===== FILA 0: BARRA SUPERIOR APPLE PRO ===== -->
+        <Border x:Name="TopBar"
+                Grid.Row="0"
+                ZIndex="5"
+                BackgroundColor="{AppThemeBinding Light=#F2FFFFFF, Dark=#EB1C1C1E}"
+                Stroke="{AppThemeBinding Light=#1A000000, Dark=#26FFFFFF}"
+                StrokeThickness="0.8"
+                HorizontalOptions="Fill"
+                VerticalOptions="Start"
+                Margin="14,38,14,6"
+                Padding="9,8">
+            <Border.StrokeShape><RoundRectangle CornerRadius="20"/></Border.StrokeShape>
+            <Border.Shadow><Shadow Brush="#000000" Opacity="0.1" Offset="0,4" Radius="14"/></Border.Shadow>
+
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                <Border WidthRequest="36" HeightRequest="36"
+                        BackgroundColor="{AppThemeBinding Light=#F2F2F7, Dark=#2C2C2E}"
+                        StrokeThickness="0" VerticalOptions="Center">
+                    <Border.StrokeShape><RoundRectangle CornerRadius="18"/></Border.StrokeShape>
+                    <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnBackClicked"/></Border.GestureRecognizers>
+                    <Image Source="{AppThemeBinding Light=ic_back.svg, Dark=ic_back_white.svg}"
+                           WidthRequest="19" HeightRequest="19" HorizontalOptions="Center" VerticalOptions="Center"/>
+                </Border>
+
+                <!-- Selector interactivo de proyecto + telemetría m² en vivo -->
+                <VerticalStackLayout Grid.Column="1" HorizontalOptions="Center" VerticalOptions="Center" Spacing="1">
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4" HorizontalOptions="Center">
+                        <Label x:Name="ProjectTitleLabel"
+                               Grid.Column="0"
+                               Text="Estudio CAD"
+                               FontSize="14" FontAttributes="Bold"
+                               LineBreakMode="TailTruncation" MaxLines="1"
+                               TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}"
+                               VerticalOptions="Center"/>
+                        <Image x:Name="ProjectChevron"
+                               Grid.Column="1"
+                               Source="{AppThemeBinding Light=ic_chevron_down.svg, Dark=ic_chevron_down_white.svg}"
+                               WidthRequest="13" HeightRequest="13" VerticalOptions="Center"/>
+                    </Grid>
+                    <Label x:Name="ModoLabel"
+                           Text="Plano 2D · Listo"
+                           FontSize="11"
+                           LineBreakMode="TailTruncation" MaxLines="1"
+                           TextColor="{AppThemeBinding Light=#007AFF, Dark=#0A84FF}"
+                           HorizontalOptions="Center"/>
+                    <VerticalStackLayout.GestureRecognizers>
+                        <TapGestureRecognizer Tapped="OnToggleProjectDropdown"/>
+                    </VerticalStackLayout.GestureRecognizers>
+                </VerticalStackLayout>
+
+                <!-- Segmented 2D | 3D -->
+                <Border Grid.Column="2"
+                        BackgroundColor="{AppThemeBinding Light=#E5E5EA, Dark=#2C2C2E}"
+                        StrokeThickness="0" Padding="3" VerticalOptions="Center">
+                    <Border.StrokeShape><RoundRectangle CornerRadius="12"/></Border.StrokeShape>
+                    <HorizontalStackLayout Spacing="2">
+                        <Border x:Name="Seg2D" BackgroundColor="#007AFF" StrokeThickness="0" Padding="9,6">
+                            <Border.StrokeShape><RoundRectangle CornerRadius="9"/></Border.StrokeShape>
+                            <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnSet2DModeTapped"/></Border.GestureRecognizers>
+                            <Label x:Name="Lbl2D" Text="2D" FontSize="12" FontAttributes="Bold" TextColor="#FFFFFF"/>
+                        </Border>
+                        <Border x:Name="Seg3D" BackgroundColor="Transparent" StrokeThickness="0" Padding="9,6">
+                            <Border.StrokeShape><RoundRectangle CornerRadius="9"/></Border.StrokeShape>
+                            <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnSet3DModeTapped"/></Border.GestureRecognizers>
+                            <Label x:Name="Lbl3D" Text="3D" FontSize="12" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#6E6E73, Dark=#AEAEB2}"/>
+                        </Border>
+                    </HorizontalStackLayout>
+                </Border>
+            </Grid>
+        </Border>
+
+        <!-- ===== FILA 1: ZONA DE LIENZO CON CONTROLES FLOTANTES SIN COLISIÓN ===== -->
+        <Grid Grid.Row="1"
+              ZIndex="5"
+              InputTransparent="True"
+              CascadeInputTransparent="False">
+
+            <!-- Barra de utilidades rápidas (arriba izquierda) -->
+            <Border x:Name="TopLeftTools"
+                    BackgroundColor="{AppThemeBinding Light=#EBFFFFFF, Dark=#EB1C1C1E}"
+                    Stroke="{AppThemeBinding Light=#1A000000, Dark=#26FFFFFF}"
+                    StrokeThickness="0.8"
+                    HorizontalOptions="Start"
+                    VerticalOptions="Start"
+                    Margin="14,2,0,0"
+                    Padding="5,5">
+                <Border.StrokeShape><RoundRectangle CornerRadius="19"/></Border.StrokeShape>
+                <Border.Shadow><Shadow Brush="#000000" Opacity="0.1" Offset="0,3" Radius="10"/></Border.Shadow>
+                <HorizontalStackLayout Spacing="4" VerticalOptions="Center">
+                    <ImageButton Source="{AppThemeBinding Light=ic_cad_fit.svg, Dark=ic_cad_fit_white.svg}"
+                                 Padding="7" WidthRequest="34" HeightRequest="34" CornerRadius="17"
+                                 BackgroundColor="Transparent" Clicked="OnFitToScreenClicked"/>
+
+                    <ImageButton x:Name="BtnGridSnap"
+                                 Source="ic_cad_grid_white.svg"
+                                 Padding="7" WidthRequest="34" HeightRequest="34" CornerRadius="17"
+                                 BackgroundColor="#007AFF" Clicked="OnToggleGridSnapClicked"/>
+
+                    <Grid x:Name="PinsToggleContainer" WidthRequest="34" HeightRequest="34">
+                        <Border x:Name="BtnPinsToggleBg" WidthRequest="34" HeightRequest="34"
+                                BackgroundColor="#1FFF9500" StrokeThickness="0">
+                            <Border.StrokeShape><RoundRectangle CornerRadius="17"/></Border.StrokeShape>
+                            <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnTogglePinsTapped"/></Border.GestureRecognizers>
+                            <Image Source="{AppThemeBinding Light=ic_client_pin.svg, Dark=ic_client_pin_white.svg}"
+                                   WidthRequest="17" HeightRequest="17" HorizontalOptions="Center" VerticalOptions="Center"/>
+                        </Border>
+                        <Border x:Name="PinsCountBadge" IsVisible="False" BackgroundColor="#FF9500" StrokeThickness="0"
+                                HorizontalOptions="End" VerticalOptions="Start" Padding="4,0" MinimumWidthRequest="15" HeightRequest="15">
+                            <Border.StrokeShape><RoundRectangle CornerRadius="8"/></Border.StrokeShape>
+                            <Label x:Name="LblPinsCount" Text="0" FontSize="9" FontAttributes="Bold" TextColor="#FFFFFF"
+                                   HorizontalTextAlignment="Center" VerticalTextAlignment="Center"/>
+                        </Border>
+                    </Grid>
+
+                    <ImageButton Source="{AppThemeBinding Light=ic_share.svg, Dark=ic_share_white.svg}"
+                                 Padding="7" WidthRequest="34" HeightRequest="34" CornerRadius="17"
+                                 BackgroundColor="Transparent" Clicked="OnExportSnapshotClicked"/>
+                </HorizontalStackLayout>
+            </Border>
+
+            <!-- Rail derecho 2D (auto-contenido dentro de Fila 1, nunca colisiona con header o inspector) -->
+            <Border x:Name="Toolbar2D"
+                    BackgroundColor="{AppThemeBinding Light=#EBFFFFFF, Dark=#EB1C1C1E}"
+                    Stroke="{AppThemeBinding Light=#1A000000, Dark=#26FFFFFF}"
+                    StrokeThickness="0.8"
+                    HorizontalOptions="End"
+                    VerticalOptions="Center"
+                    Margin="0,4,12,4"
+                    Padding="5,6">
+                <Border.StrokeShape><RoundRectangle CornerRadius="24"/></Border.StrokeShape>
+                <Border.Shadow><Shadow Brush="#000000" Opacity="0.12" Offset="0,4" Radius="14"/></Border.Shadow>
+                <ScrollView VerticalScrollBarVisibility="Never">
+                    <VerticalStackLayout Spacing="5">
+                        <ImageButton x:Name="BtnModoMover"
+                                     Source="{AppThemeBinding Light=ic_cad_move.svg, Dark=ic_cad_move_white.svg}"
+                                     Padding="8" WidthRequest="36" HeightRequest="36" CornerRadius="18"
+                                     BackgroundColor="Transparent" Clicked="OnModoMoverClicked"/>
+                        <ImageButton x:Name="BtnModoLibre"
+                                     Source="{AppThemeBinding Light=ic_edit.svg, Dark=ic_edit_white.svg}"
+                                     Padding="8" WidthRequest="36" HeightRequest="36" CornerRadius="18"
+                                     BackgroundColor="Transparent" Clicked="OnModoLibreClicked"/>
+                        <ImageButton x:Name="BtnModoMuros"
+                                     Source="{AppThemeBinding Light=ic_cad_wall.svg, Dark=ic_cad_wall_white.svg}"
+                                     Padding="8" WidthRequest="36" HeightRequest="36" CornerRadius="18"
+                                     BackgroundColor="Transparent" Clicked="OnModoMurosClicked"/>
+                        <ImageButton x:Name="BtnModoRect"
+                                     Source="{AppThemeBinding Light=ic_cad_rect.svg, Dark=ic_cad_rect_white.svg}"
+                                     Padding="8" WidthRequest="36" HeightRequest="36" CornerRadius="18"
+                                     BackgroundColor="Transparent" Clicked="OnModoRectClicked"/>
+                        <ImageButton x:Name="BtnOrto"
+                                     Source="{AppThemeBinding Light=ic_cad_ortho.svg, Dark=ic_cad_ortho_white.svg}"
+                                     Padding="8" WidthRequest="36" HeightRequest="36" CornerRadius="18"
+                                     BackgroundColor="Transparent" Clicked="OnToggleOrtoClicked"/>
+
+                        <BoxView HeightRequest="0.8" Margin="5,2" BackgroundColor="{AppThemeBinding Light=#E5E5EA, Dark=#38383A}"/>
+
+                        <ImageButton x:Name="BtnCatalogo"
+                                     Source="{AppThemeBinding Light=ic_cad_catalog.svg, Dark=ic_cad_catalog_white.svg}"
+                                     Padding="8" WidthRequest="36" HeightRequest="36" CornerRadius="18"
+                                     BackgroundColor="Transparent" Clicked="OnOpenCatalogClicked"/>
+                        <ImageButton x:Name="BtnRegla"
+                                     Source="{AppThemeBinding Light=ic_ruler.svg, Dark=ic_ruler_white.svg}"
+                                     Padding="8" WidthRequest="36" HeightRequest="36" CornerRadius="18"
+                                     BackgroundColor="Transparent" Clicked="OnModoReglaClicked"/>
+
+                        <BoxView HeightRequest="0.8" Margin="5,2" BackgroundColor="{AppThemeBinding Light=#E5E5EA, Dark=#38383A}"/>
+
+                        <ImageButton Source="ic_cad_import_white.svg"
+                                     Padding="8" WidthRequest="36" HeightRequest="36" CornerRadius="18"
+                                     BackgroundColor="#007AFF" Clicked="OnImportarDXFClicked"/>
+                    </VerticalStackLayout>
+                </ScrollView>
+            </Border>
+
+            <!-- Rail derecho 3D -->
+            <Border x:Name="Toolbar3D"
+                    IsVisible="False"
+                    BackgroundColor="{AppThemeBinding Light=#EBFFFFFF, Dark=#EB1C1C1E}"
+                    Stroke="{AppThemeBinding Light=#1A000000, Dark=#26FFFFFF}"
+                    StrokeThickness="0.8"
+                    HorizontalOptions="End"
+                    VerticalOptions="Center"
+                    Margin="0,4,12,4"
+                    Padding="5,6">
+                <Border.StrokeShape><RoundRectangle CornerRadius="24"/></Border.StrokeShape>
+                <Border.Shadow><Shadow Brush="#000000" Opacity="0.14" Offset="0,4" Radius="14"/></Border.Shadow>
+                <ScrollView VerticalScrollBarVisibility="Never">
+                    <VerticalStackLayout Spacing="6">
+                        <ImageButton Source="{AppThemeBinding Light=ic_cad_perspective.svg, Dark=ic_cad_perspective_white.svg}"
+                                     Padding="8" WidthRequest="36" HeightRequest="36" CornerRadius="18"
+                                     BackgroundColor="Transparent" Clicked="OnCameraPerspectiveClicked"/>
+                        <ImageButton Source="{AppThemeBinding Light=ic_cad_topview.svg, Dark=ic_cad_topview_white.svg}"
+                                     Padding="8" WidthRequest="36" HeightRequest="36" CornerRadius="18"
+                                     BackgroundColor="Transparent" Clicked="OnCameraTopClicked"/>
+                        <ImageButton x:Name="BtnAutoOrbit"
+                                     Source="{AppThemeBinding Light=ic_cad_orbit.svg, Dark=ic_cad_orbit_white.svg}"
+                                     Padding="8" WidthRequest="36" HeightRequest="36" CornerRadius="18"
+                                     BackgroundColor="Transparent" Clicked="OnToggleAutoOrbitClicked"/>
+
+                        <BoxView HeightRequest="0.8" Margin="5,2" BackgroundColor="{AppThemeBinding Light=#E5E5EA, Dark=#38383A}"/>
+
+                        <ImageButton x:Name="BtnCutaway"
+                                     Source="{AppThemeBinding Light=ic_cad_cutaway.svg, Dark=ic_cad_cutaway_white.svg}"
+                                     Padding="8" WidthRequest="36" HeightRequest="36" CornerRadius="18"
+                                     BackgroundColor="Transparent" Clicked="OnToggleCutawayClicked"/>
+                        <ImageButton Source="{AppThemeBinding Light=ic_cad_style.svg, Dark=ic_cad_style_white.svg}"
+                                     Padding="8" WidthRequest="36" HeightRequest="36" CornerRadius="18"
+                                     BackgroundColor="Transparent" Clicked="OnCycleLightingClicked"/>
+                        <ImageButton Source="ic_palette.svg"
+                                     Padding="8" WidthRequest="36" HeightRequest="36" CornerRadius="18"
+                                     BackgroundColor="Transparent" Clicked="OnCycleMaterialClicked"/>
+                    </VerticalStackLayout>
+                </ScrollView>
+            </Border>
+
+            <!-- Popover de pin de sugerencia (oculta temporalmente el rail derecho para 0 colisiones) -->
+            <Border x:Name="PinPopoverCard"
+                    IsVisible="False"
+                    BackgroundColor="{AppThemeBinding Light=#F8FFFFFF, Dark=#F51C1C1E}"
+                    Stroke="{AppThemeBinding Light=#E5E5EA, Dark=#38383A}"
+                    StrokeThickness="1"
+                    HorizontalOptions="Fill"
+                    VerticalOptions="End"
+                    Margin="14,0,14,6"
+                    Padding="14,12">
+                <Border.StrokeShape><RoundRectangle CornerRadius="18"/></Border.StrokeShape>
+                <Border.Shadow><Shadow Brush="#000000" Opacity="0.18" Offset="0,6" Radius="18"/></Border.Shadow>
+                <VerticalStackLayout Spacing="8">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="8">
+                        <Border BackgroundColor="#1FFF9500" StrokeThickness="0" Padding="8,3" VerticalOptions="Center">
+                            <Border.StrokeShape><RoundRectangle CornerRadius="8"/></Border.StrokeShape>
+                            <Label x:Name="PinZoneBadge" Text="Zona" FontSize="11" FontAttributes="Bold" TextColor="#FF9500"/>
+                        </Border>
+                        <Label x:Name="PinStatusLabel" Grid.Column="1" Text="En revisión" FontSize="11" FontAttributes="Bold"
+                               TextColor="#8E8E93" VerticalOptions="Center"/>
+                        <Border Grid.Column="2" WidthRequest="28" HeightRequest="28"
+                                BackgroundColor="{AppThemeBinding Light=#F2F2F7, Dark=#2C2C2E}" StrokeThickness="0">
+                            <Border.StrokeShape><RoundRectangle CornerRadius="14"/></Border.StrokeShape>
+                            <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnClosePinPopoverTapped"/></Border.GestureRecognizers>
+                            <Image Source="{AppThemeBinding Light=ic_close.svg, Dark=ic_close_white.svg}" WidthRequest="12" HeightRequest="12"
+                                   HorizontalOptions="Center" VerticalOptions="Center"/>
+                        </Border>
+                    </Grid>
+                    <Label x:Name="PinTextLabel" Text="" FontSize="13" LineBreakMode="WordWrap" MaxLines="3"
+                           TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}"/>
+                    <Border x:Name="PinImageContainer" IsVisible="False" StrokeThickness="0" HeightRequest="115"
+                            BackgroundColor="{AppThemeBinding Light=#F2F2F7, Dark=#2C2C2E}">
+                        <Border.StrokeShape><RoundRectangle CornerRadius="12"/></Border.StrokeShape>
+                        <Image x:Name="PinRefImage" Aspect="AspectFill" HorizontalOptions="Fill" VerticalOptions="Fill"/>
+                    </Border>
+                    <Grid ColumnDefinitions="*,*,Auto" ColumnSpacing="8">
+                        <Button Grid.Column="0" Text="Aprobar" FontSize="12" FontAttributes="Bold"
+                                BackgroundColor="#34C759" TextColor="#FFFFFF" CornerRadius="10" HeightRequest="34" Padding="0"
+                                Clicked="OnApprovePinClicked"/>
+                        <Button Grid.Column="1" Text="Rechazar" FontSize="12" FontAttributes="Bold"
+                                BackgroundColor="#1FFF3B30" TextColor="#FF3B30" CornerRadius="10" HeightRequest="34" Padding="0"
+                                Clicked="OnRejectPinClicked"/>
+                        <Button Grid.Column="2" Text="Ver todas" FontSize="12" FontAttributes="Bold"
+                                BackgroundColor="{AppThemeBinding Light=#F2F2F7, Dark=#2C2C2E}"
+                                TextColor="{AppThemeBinding Light=#007AFF, Dark=#0A84FF}"
+                                CornerRadius="10" HeightRequest="34" Padding="12,0"
+                                Clicked="OnOpenSugerenciasClicked"/>
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+        </Grid>
+
+        <!-- ===== FILA 2: INSPECTOR INFERIOR CUPERTINO ===== -->
+        <Border x:Name="BottomInspector"
+                Grid.Row="2"
+                ZIndex="5"
+                BackgroundColor="{AppThemeBinding Light=#F2FFFFFF, Dark=#EB1C1C1E}"
+                Stroke="{AppThemeBinding Light=#1A000000, Dark=#26FFFFFF}"
+                StrokeThickness="0.8"
+                HorizontalOptions="Fill"
+                VerticalOptions="End"
+                Margin="14,4,14,2"
+                Padding="12,9">
+            <Border.StrokeShape><RoundRectangle CornerRadius="20"/></Border.StrokeShape>
+            <Border.Shadow><Shadow Brush="#000000" Opacity="0.12" Offset="0,-4" Radius="14"/></Border.Shadow>
+
+            <VerticalStackLayout Spacing="7">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                    <VerticalStackLayout Grid.Column="0" Spacing="1" VerticalOptions="Center">
+                        <Label x:Name="ContextTitle"
+                               Text="Dibujo Libre Inteligente"
+                               FontSize="13" FontAttributes="Bold"
+                               MaxLines="1" LineBreakMode="TailTruncation"
+                               TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}"/>
+                        <Label x:Name="ContextDesc"
+                               Text="Traza muros sobre la cuadrícula o abre el Catálogo."
+                               FontSize="11" MaxLines="1" LineBreakMode="TailTruncation"
+                               TextColor="{AppThemeBinding Light=#6E6E73, Dark=#AEAEB2}"/>
+                    </VerticalStackLayout>
+
+                    <Border x:Name="SaveMeasurePill"
+                            Grid.Column="1"
+                            IsVisible="False"
+                            BackgroundColor="#34C759"
+                            StrokeThickness="0"
+                            Padding="10,6"
+                            VerticalOptions="Center">
+                        <Border.StrokeShape><RoundRectangle CornerRadius="11"/></Border.StrokeShape>
+                        <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnSaveMeasuredDistanceTapped"/></Border.GestureRecognizers>
+                        <Label x:Name="LblSaveMeasurePill" Text="Guardar 0.00 m" FontSize="11" FontAttributes="Bold" TextColor="#FFFFFF"/>
+                    </Border>
+                </Grid>
+
+                <Grid ColumnDefinitions="Auto,Auto,Auto,*,*" ColumnSpacing="7">
+                    <ImageButton x:Name="BtnUndo"
+                                 Grid.Column="0"
+                                 Source="{AppThemeBinding Light=ic_cad_undo.svg, Dark=ic_cad_undo_white.svg}"
+                                 Padding="9" WidthRequest="38" HeightRequest="38" CornerRadius="11"
+                                 BackgroundColor="{AppThemeBinding Light=#F2F2F7, Dark=#2C2C2E}"
+                                 Clicked="OnUndoClicked"/>
+
+                    <ImageButton x:Name="BtnRedo"
+                                 Grid.Column="1"
+                                 Source="{AppThemeBinding Light=ic_cad_redo.svg, Dark=ic_cad_redo_white.svg}"
+                                 Padding="9" WidthRequest="38" HeightRequest="38" CornerRadius="11"
+                                 BackgroundColor="{AppThemeBinding Light=#F2F2F7, Dark=#2C2C2E}"
+                                 Clicked="OnRedoClicked"/>
+
+                    <ImageButton Grid.Column="2"
+                                 Source="{AppThemeBinding Light=ic_comment.svg, Dark=ic_comment_white.svg}"
+                                 Padding="9" WidthRequest="38" HeightRequest="38" CornerRadius="11"
+                                 BackgroundColor="{AppThemeBinding Light=#F2F2F7, Dark=#2C2C2E}"
+                                 Clicked="OnOpenSugerenciasClicked"/>
+
+                    <Button Grid.Column="3"
+                            Text="Historial"
+                            FontSize="13" FontAttributes="Bold"
+                            BackgroundColor="{AppThemeBinding Light=#F2F2F7, Dark=#2C2C2E}"
+                            TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}"
+                            CornerRadius="11" HeightRequest="38" Padding="4,0"
+                            Clicked="OnHistorialClicked"/>
+
+                    <Button x:Name="BtnGuardar"
+                            Grid.Column="4"
+                            Text="Guardar"
+                            FontSize="13" FontAttributes="Bold"
+                            BackgroundColor="#007AFF"
+                            TextColor="#FFFFFF"
+                            CornerRadius="11" HeightRequest="38" Padding="4,0"
+                            Clicked="OnSavePlanClicked"/>
+                </Grid>
+            </VerticalStackLayout>
+        </Border>
+
+        <!-- ===== FILA 3: DOCK APPLE ARQUITECTO ===== -->
+        <controls:ArchitectTabBar Grid.Row="3" ZIndex="5" SelectedIndex="1" />
+
+        <!-- ===== SELECTOR DE PROYECTOS (POR ENCIMA DE BARRAS Y RAIL) ===== -->
+        <Grid x:Name="PickerBackdrop"
+              Grid.Row="0" Grid.RowSpan="4"
+              ZIndex="15"
+              BackgroundColor="#33000000"
+              IsVisible="False">
+            <Grid.GestureRecognizers>
+                <TapGestureRecognizer Tapped="OnCloseProjectDropdown"/>
+            </Grid.GestureRecognizers>
+        </Grid>
+
+        <Border x:Name="ProjectDropdown"
+                Grid.Row="1"
+                ZIndex="25"
+                IsVisible="False"
+                BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1C1C1E}"
+                Stroke="{AppThemeBinding Light=#E5E5EA, Dark=#2C2C2E}"
+                StrokeThickness="1"
+                HorizontalOptions="Fill"
+                VerticalOptions="Start"
+                Margin="14,2,14,0"
+                Padding="6"
+                MaximumHeightRequest="260">
+            <Border.StrokeShape><RoundRectangle CornerRadius="16"/></Border.StrokeShape>
+            <Border.Shadow><Shadow Brush="#000000" Opacity="0.18" Offset="0,8" Radius="18"/></Border.Shadow>
+            <ScrollView>
+                <VerticalStackLayout x:Name="ProjectDropdownList" Spacing="2"/>
+            </ScrollView>
+        </Border>
+
+        <!-- ===== SHEET CATÁLOGO ARQUITECTÓNICO Y PLANTILLAS ===== -->
+        <BoxView x:Name="CatalogBackdrop"
+                 Grid.Row="0" Grid.RowSpan="4"
+                 ZIndex="30"
+                 BackgroundColor="#80000000" Opacity="0" IsVisible="False">
+            <BoxView.GestureRecognizers><TapGestureRecognizer Tapped="OnCloseCatalogTapped"/></BoxView.GestureRecognizers>
+        </BoxView>
+
+        <Border x:Name="CatalogSheetModal"
+                Grid.Row="0" Grid.RowSpan="4"
+                ZIndex="31"
+                BackgroundColor="{AppThemeBinding Light=#F2F2F7, Dark=#1C1C1E}"
+                StrokeThickness="0"
+                VerticalOptions="End" HorizontalOptions="Fill"
+                MaximumHeightRequest="620"
+                IsVisible="False" Opacity="0" TranslationY="600">
+            <Border.StrokeShape><RoundRectangle CornerRadius="28,28,0,0"/></Border.StrokeShape>
+            <Grid RowDefinitions="Auto,Auto,*" Padding="0,0,0,22">
+                <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Padding="20,16">
+                    <VerticalStackLayout Spacing="1">
+                        <Label Text="Catálogo Arquitectónico" FontSize="18" FontAttributes="Bold"
+                               TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}"/>
+                        <Label Text="Selecciona un objeto para colocar en el plano 2D/3D" FontSize="12" TextColor="#8E8E93"/>
+                    </VerticalStackLayout>
+                    <Border Grid.Column="1" WidthRequest="32" HeightRequest="32"
+                            BackgroundColor="{AppThemeBinding Light=#E5E5EA, Dark=#2C2C2E}" StrokeThickness="0" VerticalOptions="Center">
+                        <Border.StrokeShape><RoundRectangle CornerRadius="16"/></Border.StrokeShape>
+                        <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnCloseCatalogTapped"/></Border.GestureRecognizers>
+                        <Image Source="{AppThemeBinding Light=ic_close.svg, Dark=ic_close_white.svg}" WidthRequest="13" HeightRequest="13"
+                               HorizontalOptions="Center" VerticalOptions="Center"/>
+                    </Border>
+                </Grid>
+
+                <BoxView Grid.Row="1" HeightRequest="0.8" BackgroundColor="{AppThemeBinding Light=#E5E5EA, Dark=#38383A}"/>
+
+                <ScrollView Grid.Row="2" VerticalScrollBarVisibility="Never">
+                    <VerticalStackLayout Spacing="16" Padding="20,16,20,12">
+
+                        <!-- ESTRUCTURA Y ABERTURAS -->
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="ESPACIOS Y ESTRUCTURA" FontSize="11" FontAttributes="Bold" CharacterSpacing="1.1" TextColor="#8E8E93"/>
+                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="10">
+                                <Border Grid.Row="0" Grid.Column="0" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#2C2C2E}" StrokeThickness="0" Padding="12,12">
+                                    <Border.StrokeShape><RoundRectangle CornerRadius="14"/></Border.StrokeShape>
+                                    <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnCatalogItemTapped" CommandParameter="room"/></Border.GestureRecognizers>
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9">
+                                        <Image Grid.Column="0" Source="{AppThemeBinding Light=ic_cad_module.svg, Dark=ic_cad_module_white.svg}" WidthRequest="20" HeightRequest="20" VerticalOptions="Center"/>
+                                        <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                                            <Label Text="Zona / Ambiente" FontSize="13" FontAttributes="Bold" MaxLines="1" LineBreakMode="TailTruncation" TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}"/>
+                                            <Label Text="Área etiquetada" FontSize="11" MaxLines="1" LineBreakMode="TailTruncation" TextColor="#8E8E93"/>
+                                        </VerticalStackLayout>
+                                    </Grid>
+                                </Border>
+
+                                <Border Grid.Row="0" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#2C2C2E}" StrokeThickness="0" Padding="12,12">
+                                    <Border.StrokeShape><RoundRectangle CornerRadius="14"/></Border.StrokeShape>
+                                    <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnCatalogItemTapped" CommandParameter="door"/></Border.GestureRecognizers>
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9">
+                                        <Image Grid.Column="0" Source="{AppThemeBinding Light=ic_cad_door.svg, Dark=ic_cad_door_white.svg}" WidthRequest="20" HeightRequest="20" VerticalOptions="Center"/>
+                                        <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                                            <Label Text="Puerta" FontSize="13" FontAttributes="Bold" MaxLines="1" LineBreakMode="TailTruncation" TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}"/>
+                                            <Label Text="Auto-alinea a muro" FontSize="11" MaxLines="1" LineBreakMode="TailTruncation" TextColor="#8E8E93"/>
+                                        </VerticalStackLayout>
+                                    </Grid>
+                                </Border>
+
+                                <Border Grid.Row="1" Grid.Column="0" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#2C2C2E}" StrokeThickness="0" Padding="12,12">
+                                    <Border.StrokeShape><RoundRectangle CornerRadius="14"/></Border.StrokeShape>
+                                    <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnCatalogItemTapped" CommandParameter="window"/></Border.GestureRecognizers>
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9">
+                                        <Image Grid.Column="0" Source="{AppThemeBinding Light=ic_cad_window.svg, Dark=ic_cad_window_white.svg}" WidthRequest="20" HeightRequest="20" VerticalOptions="Center"/>
+                                        <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                                            <Label Text="Ventana" FontSize="13" FontAttributes="Bold" MaxLines="1" LineBreakMode="TailTruncation" TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}"/>
+                                            <Label Text="Doble vidrio 3D" FontSize="11" MaxLines="1" LineBreakMode="TailTruncation" TextColor="#8E8E93"/>
+                                        </VerticalStackLayout>
+                                    </Grid>
+                                </Border>
+
+                                <Border Grid.Row="1" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#2C2C2E}" StrokeThickness="0" Padding="12,12">
+                                    <Border.StrokeShape><RoundRectangle CornerRadius="14"/></Border.StrokeShape>
+                                    <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnCatalogItemTapped" CommandParameter="column"/></Border.GestureRecognizers>
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="9">
+                                        <Image Grid.Column="0" Source="ic_box.svg" WidthRequest="20" HeightRequest="20" VerticalOptions="Center"/>
+                                        <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                                            <Label Text="Columna" FontSize="13" FontAttributes="Bold" MaxLines="1" LineBreakMode="TailTruncation" TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}"/>
+                                            <Label Text="Pilar estructural" FontSize="11" MaxLines="1" LineBreakMode="TailTruncation" TextColor="#8E8E93"/>
+                                        </VerticalStackLayout>
+                                    </Grid>
+                                </Border>
+
+                                <Border Grid.Row="2" Grid.ColumnSpan="2" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#2C2C2E}" StrokeThickness="0" Padding="14,12">
+                                    <Border.StrokeShape><RoundRectangle CornerRadius="14"/></Border.StrokeShape>
+                                    <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnCatalogItemTapped" CommandParameter="stairs"/></Border.GestureRecognizers>
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                        <Image Grid.Column="0" Source="{AppThemeBinding Light=nav_layers.svg, Dark=nav_layers_white.svg}" WidthRequest="20" HeightRequest="20" VerticalOptions="Center"/>
+                                        <VerticalStackLayout Grid.Column="1" Spacing="1" VerticalOptions="Center">
+                                            <Label Text="Escalera Arquitectónica" FontSize="13" FontAttributes="Bold" MaxLines="1" LineBreakMode="TailTruncation" TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}"/>
+                                            <Label Text="Tramo con peldaños reales en 2D y 3D" FontSize="11" MaxLines="1" LineBreakMode="TailTruncation" TextColor="#8E8E93"/>
+                                        </VerticalStackLayout>
+                                    </Grid>
+                                </Border>
+                            </Grid>
+                        </VerticalStackLayout>
+
+                        <!-- MOBILIARIO 2D / 3D -->
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="MOBILIARIO Y EQUIPAMIENTO" FontSize="11" FontAttributes="Bold" CharacterSpacing="1.1" TextColor="#8E8E93"/>
+                            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="10">
+                                <Border Grid.Row="0" Grid.Column="0" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#2C2C2E}" StrokeThickness="0" Padding="14,12">
+                                    <Border.StrokeShape><RoundRectangle CornerRadius="14"/></Border.StrokeShape>
+                                    <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnCatalogItemTapped" CommandParameter="sofa"/></Border.GestureRecognizers>
+                                    <VerticalStackLayout Spacing="2">
+                                        <Label Text="Sofá Modular" FontSize="13" FontAttributes="Bold" MaxLines="1" LineBreakMode="TailTruncation" TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}"/>
+                                        <Label Text="Sala · 2.1 × 0.95 m" FontSize="11" MaxLines="1" LineBreakMode="TailTruncation" TextColor="#8E8E93"/>
+                                    </VerticalStackLayout>
+                                </Border>
+                                <Border Grid.Row="0" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#2C2C2E}" StrokeThickness="0" Padding="14,12">
+                                    <Border.StrokeShape><RoundRectangle CornerRadius="14"/></Border.StrokeShape>
+                                    <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnCatalogItemTapped" CommandParameter="bed"/></Border.GestureRecognizers>
+                                    <VerticalStackLayout Spacing="2">
+                                        <Label Text="Cama Doble" FontSize="13" FontAttributes="Bold" MaxLines="1" LineBreakMode="TailTruncation" TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}"/>
+                                        <Label Text="Dormitorio · 1.9 × 2.1 m" FontSize="11" MaxLines="1" LineBreakMode="TailTruncation" TextColor="#8E8E93"/>
+                                    </VerticalStackLayout>
+                                </Border>
+                                <Border Grid.Row="1" Grid.Column="0" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#2C2C2E}" StrokeThickness="0" Padding="14,12">
+                                    <Border.StrokeShape><RoundRectangle CornerRadius="14"/></Border.StrokeShape>
+                                    <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnCatalogItemTapped" CommandParameter="table"/></Border.GestureRecognizers>
+                                    <VerticalStackLayout Spacing="2">
+                                        <Label Text="Comedor" FontSize="13" FontAttributes="Bold" MaxLines="1" LineBreakMode="TailTruncation" TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}"/>
+                                        <Label Text="Mesa + sillas · 1.8 m" FontSize="11" MaxLines="1" LineBreakMode="TailTruncation" TextColor="#8E8E93"/>
+                                    </VerticalStackLayout>
+                                </Border>
+                                <Border Grid.Row="1" Grid.Column="1" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#2C2C2E}" StrokeThickness="0" Padding="14,12">
+                                    <Border.StrokeShape><RoundRectangle CornerRadius="14"/></Border.StrokeShape>
+                                    <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnCatalogItemTapped" CommandParameter="kitchen"/></Border.GestureRecognizers>
+                                    <VerticalStackLayout Spacing="2">
+                                        <Label Text="Mueble Cocina" FontSize="13" FontAttributes="Bold" MaxLines="1" LineBreakMode="TailTruncation" TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}"/>
+                                        <Label Text="Mesón, estufa y lavaplatos" FontSize="11" MaxLines="1" LineBreakMode="TailTruncation" TextColor="#8E8E93"/>
+                                    </VerticalStackLayout>
+                                </Border>
+                                <Border Grid.Row="2" Grid.ColumnSpan="2" BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#2C2C2E}" StrokeThickness="0" Padding="14,12">
+                                    <Border.StrokeShape><RoundRectangle CornerRadius="14"/></Border.StrokeShape>
+                                    <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnCatalogItemTapped" CommandParameter="bath"/></Border.GestureRecognizers>
+                                    <VerticalStackLayout Spacing="2">
+                                        <Label Text="Módulo de Baño" FontSize="13" FontAttributes="Bold" MaxLines="1" LineBreakMode="TailTruncation" TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}"/>
+                                        <Label Text="Tina / ducha arquitectónica" FontSize="11" MaxLines="1" LineBreakMode="TailTruncation" TextColor="#8E8E93"/>
+                                    </VerticalStackLayout>
+                                </Border>
+                            </Grid>
+                        </VerticalStackLayout>
+
+                        <!-- PLANTILLAS RÁPIDAS -->
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="PLANTILLAS BASE (1 TOQUE)" FontSize="11" FontAttributes="Bold" CharacterSpacing="1.1" TextColor="#8E8E93"/>
+                            <Border BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#2C2C2E}" StrokeThickness="0" Padding="14,4">
+                                <Border.StrokeShape><RoundRectangle CornerRadius="14"/></Border.StrokeShape>
+                                <VerticalStackLayout Spacing="0">
+                                    <Grid ColumnDefinitions="*,Auto" Padding="0,12" ColumnSpacing="10">
+                                        <VerticalStackLayout Spacing="1">
+                                            <Label Text="Estudio Compacto" FontSize="14" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}"/>
+                                            <Label Text="36 m² · Sala/Dormitorio, Cocina y Baño amoblados" FontSize="11" TextColor="#8E8E93"/>
+                                        </VerticalStackLayout>
+                                        <Label Grid.Column="1" Text="Usar" FontSize="13" FontAttributes="Bold" TextColor="#007AFF" VerticalOptions="Center"/>
+                                        <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnTemplateTapped" CommandParameter="studio"/></Grid.GestureRecognizers>
+                                    </Grid>
+                                    <BoxView HeightRequest="0.8" BackgroundColor="{AppThemeBinding Light=#E5E5EA, Dark=#3A3A3C}"/>
+                                    <Grid ColumnDefinitions="*,Auto" Padding="0,12" ColumnSpacing="10">
+                                        <VerticalStackLayout Spacing="1">
+                                            <Label Text="Apartamento Residencial" FontSize="14" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}"/>
+                                            <Label Text="70 m² · Sala Comedor, Cocina, Dormitorio y Baño" FontSize="11" TextColor="#8E8E93"/>
+                                        </VerticalStackLayout>
+                                        <Label Grid.Column="1" Text="Usar" FontSize="13" FontAttributes="Bold" TextColor="#007AFF" VerticalOptions="Center"/>
+                                        <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnTemplateTapped" CommandParameter="apartment"/></Grid.GestureRecognizers>
+                                    </Grid>
+                                    <BoxView HeightRequest="0.8" BackgroundColor="{AppThemeBinding Light=#E5E5EA, Dark=#3A3A3C}"/>
+                                    <Grid ColumnDefinitions="*,Auto" Padding="0,12" ColumnSpacing="10">
+                                        <VerticalStackLayout Spacing="1">
+                                            <Label Text="Casa Moderna con Terraza" FontSize="14" FontAttributes="Bold" TextColor="{AppThemeBinding Light=#000000, Dark=#FFFFFF}"/>
+                                            <Label Text="108 m² · 4 espacios, escalera y mobiliario completo" FontSize="11" TextColor="#8E8E93"/>
+                                        </VerticalStackLayout>
+                                        <Label Grid.Column="1" Text="Usar" FontSize="13" FontAttributes="Bold" TextColor="#007AFF" VerticalOptions="Center"/>
+                                        <Grid.GestureRecognizers><TapGestureRecognizer Tapped="OnTemplateTapped" CommandParameter="house"/></Grid.GestureRecognizers>
+                                    </Grid>
+                                </VerticalStackLayout>
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <Button Text="Limpiar lienzo actual"
+                                BackgroundColor="#1FFF3B30" TextColor="#FF3B30"
+                                FontSize="14" FontAttributes="Bold" CornerRadius="12" HeightRequest="44"
+                                Clicked="OnClearCanvasClicked"/>
+                    </VerticalStackLayout>
+                </ScrollView>
+            </Grid>
+        </Border>
+
+        <!-- ===== APPLE TOAST ===== -->
+        <Border x:Name="AppleToast"
+                Grid.Row="0" Grid.RowSpan="4"
+                ZIndex="40"
+                BackgroundColor="{AppThemeBinding Light=#1C1C1E, Dark=#F2F2F7}"
+                StrokeThickness="0" HorizontalOptions="Center" VerticalOptions="Start"
+                Margin="20,44,20,0" Padding="18,10" Opacity="0" IsVisible="False">
+            <Border.StrokeShape><RoundRectangle CornerRadius="20"/></Border.StrokeShape>
+            <Label x:Name="AppleToastMessage" TextColor="{AppThemeBinding Light=#FFFFFF, Dark=#000000}" FontSize="12" FontAttributes="Bold"/>
+        </Border>
+    </Grid>
+</ContentPage>

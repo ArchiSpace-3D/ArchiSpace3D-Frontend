@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Shell
+    x:Class="ArchiSpace3D.ArchitectShell"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:arch="clr-namespace:ArchiSpace3D.Views.Architect"
+    Title="Archie Estudio">
+
+    <Shell.Resources>
+        <ResourceDictionary>
+            <Color x:Key="Primary">#007AFF</Color>
+            <Style TargetType="ContentPage" ApplyToDerivedTypes="True">
+                <Setter Property="Shell.NavBarIsVisible" Value="False" />
+                <Setter Property="Shell.TabBarIsVisible" Value="False" />
+            </Style>
+        </ResourceDictionary>
+    </Shell.Resources>
+
+    <TabBar>
+        <Tab Title="Estudio" Icon="nav_home.svg">
+            <ShellContent ContentTemplate="{DataTemplate arch:ArchitectDashboardPage}" Route="ArchitectDashboardPage" />
+        </Tab>
+        <Tab Title="Planos" Icon="nav_layers.svg">
+            <ShellContent ContentTemplate="{DataTemplate arch:ArchitectDesignPage}" Route="ArchitectDesignPage" />
+        </Tab>
+        <Tab Title="Clientes" Icon="nav_clients.svg">
+            <ShellContent ContentTemplate="{DataTemplate arch:ArchitectClientsPage}" Route="ArchitectClientsPage" />
+        </Tab>
+        <Tab Title="Medir" Icon="nav_measure_dark.svg">
+            <ShellContent ContentTemplate="{DataTemplate arch:ArchitectMeasurePage}" Route="ArchitectMeasurePage" />
+        </Tab>
+        <Tab Title="Ajustes" Icon="nav_user.svg">
+            <ShellContent ContentTemplate="{DataTemplate arch:ArchitectProfilePage}" Route="ArchitectProfilePage" />
+        </Tab>
+    </TabBar>
+
+</Shell>
