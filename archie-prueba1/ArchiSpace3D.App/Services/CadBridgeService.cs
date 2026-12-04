@@ -44,12 +44,23 @@ namespace ArchiSpace3D.Services
         public static string UnwrapWebViewString(string raw)
         {
             string value = raw.Trim();
+            if (value.StartsWith('{') || value.StartsWith('['))
+            {
+                try
+                {
+                    using var _ = JsonDocument.Parse(value);
+                    return value;
+                }
+                catch { }
+            }
+
             try
             {
                 if (value.StartsWith('"') && value.EndsWith('"'))
                     value = JsonSerializer.Deserialize<string>(value) ?? value;
                 else if (value.Contains("\\\""))
-                    value = value.Replace("\\\"", "\"").Replace("\\\\", "\\");
+                    value = JsonSerializer.Deserialize<string>($"\"{value}\"")
+                        ?? value.Replace("\\\"", "\"").Replace("\\\\", "\\");
             }
             catch
             {
