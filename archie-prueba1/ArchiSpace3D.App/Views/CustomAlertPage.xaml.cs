@@ -3,68 +3,67 @@ namespace ArchiSpace3D.Views;
 public partial class CustomAlertPage : ContentPage
 {
     private readonly TaskCompletionSource<bool> _tcs;
+    private readonly bool _hayCancelar;
+    private bool _cerrando;
 
     public CustomAlertPage(string title, string message, string acceptText, string? cancelText, TaskCompletionSource<bool> tcs)
     {
         InitializeComponent();
         _tcs = tcs;
+        _hayCancelar = !string.IsNullOrEmpty(cancelText);
 
         TitleLabel.Text = title;
         MessageLabel.Text = message;
         ActionButton.Text = acceptText;
 
-        string t = title.ToLowerInvariant();
+        bool isDark = Application.Current?.RequestedTheme == AppTheme.Dark;
+        string t = (title ?? "").ToLowerInvariant();
 
-        if (t.Contains("error") || t.Contains("fallo") || t.Contains("excep") || t.Contains("incorrect") || t.Contains("denegad"))
-        {
-            IconBg.BackgroundColor = Color.FromArgb("#FEE2E2");
-            IconImage.Source = "ic_error.svg";
+        bool esError = t.Contains("error") || t.Contains("fallo") || t.Contains("excep") ||
+                       t.Contains("incorrect") || t.Contains("denegad");
+        bool esAdvertencia = t.Contains("aviso") || t.Contains("advertencia") || t.Contains("sesi") ||
+                             t.Contains("seguro") || t.Contains("eliminar");
 
-            ActionButton.BackgroundColor = Color.FromArgb("#FEE2E2");
-            ActionButton.TextColor = Color.FromArgb("#991B1B");
-        }
-        else if (t.Contains("aviso") || t.Contains("advertencia") || t.Contains("sesi") || t.Contains("seguro") || t.Contains("eliminar"))
-        {
-            IconBg.BackgroundColor = Color.FromArgb("#FEF3C7");
-            IconImage.Source = "ic_warning.svg";
+        // Rojo solo en confirmaciones delicadas (con botón Cancelar); en el resto, azul
+        bool destructivo = _hayCancelar && (esError || esAdvertencia);
 
-            ActionButton.BackgroundColor = Color.FromArgb("#FEF3C7");
-            ActionButton.TextColor = Color.FromArgb("#92400E");
-        }
-        else
-        {
-            IconBg.BackgroundColor = Color.FromArgb("#D1FAE5");
-            IconImage.Source = "ic_check.svg";
+        string rojo = isDark ? "#FF453A" : "#D93025";
+        string azul = isDark ? "#0A84FF" : "#1A5FDC";
 
-            ActionButton.BackgroundColor = Color.FromArgb("#D1FAE5");
-            ActionButton.TextColor = Color.FromArgb("#064E3B");
-        }
+        ActionButton.TextColor = Color.FromArgb(destructivo ? rojo : azul);
 
-        if (!string.IsNullOrEmpty(cancelText))
+        if (_hayCancelar)
         {
             CancelButton.Text = cancelText;
-            CancelButton.IsVisible = true;
-            Grid.SetColumnSpan(ActionButton, 1);
-            Grid.SetColumn(ActionButton, 1);
+            CancelButton.TextColor = Color.FromArgb(azul);
+            CancelCard.IsVisible = true;
         }
     }
 
-    private async void OnDismissClicked(object? sender, EventArgs e)
+    private async Task CerrarAsync(bool resultado)
     {
-        await Navigation.PopModalAsync(false);
-        _tcs.TrySetResult(true);
+        if (_cerrando) return;
+        _cerrando = true;
+
+        try { await Navigation.PopModalAsync(false); }
+        catch { }
+
+        _tcs.TrySetResult(resultado);
     }
 
-    private async void OnCancelClicked(object? sender, EventArgs e)
-    {
-        await Navigation.PopModalAsync(false);
-        _tcs.TrySetResult(false);
-    }
+    private async void OnDismissClicked(object? sender, EventArgs e) => await CerrarAsync(true);
+
+    private async void OnCancelClicked(object? sender, EventArgs e) => await CerrarAsync(false);
+
+    // Tocar el fondo: en confirmaciones cancela; en avisos simples solo cierra
+    private async void OnBackdropTapped(object? sender, TappedEventArgs e) => await CerrarAsync(!_hayCancelar);
+
+    // Evita que un toque sobre la tarjeta se cuente como toque en el fondo
+    private void OnSheetTapped(object? sender, TappedEventArgs e) { }
 
     protected override bool OnBackButtonPressed()
     {
-        _ = Navigation.PopModalAsync(false);
-        _tcs.TrySetResult(false);
+        _ = CerrarAsync(false);
         return true;
     }
 }

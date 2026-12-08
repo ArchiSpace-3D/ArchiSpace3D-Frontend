@@ -1,204 +1,165 @@
-using System.Collections.ObjectModel;
 using ArchiSpace3D.Models;
 using ArchiSpace3D.Services;
+using System;
+using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.ComponentModel;
+using System.Linq;
 
 namespace ArchiSpace3D.Views;
 
 public partial class NotificationsPage : ContentPage
 {
-    private readonly List<NotificacionDto> _todas = new();
-    private readonly ObservableCollection<NotificacionDto> _visibles = new();
-    private string _filtro = "Todas";
-    private bool _subscribed;
+    private readonly ObservableCollection<NotificacionVm> _notificaciones = new();
+    private bool _cargando = false;
 
     public NotificationsPage()
     {
         InitializeComponent();
-        NotificacionesCollectionView.ItemsSource = _visibles;
+        NotificacionesCollectionView.ItemsSource = _notificaciones;
     }
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        CargarNotificaciones();
 
-        if (!_subscribed)
-        {
-            SignalRService.NotificacionRecibida += OnLiveNotificacion;
-            if (Application.Current != null)
-                Application.Current.RequestedThemeChanged += OnThemeChanged;
-            _subscribed = true;
-        }
-
-        ActualizarSegmentos();
-        await CargarNotificacionesAsync();
+        await Task.WhenAll(
+            MainScroll.FadeToAsync(1, 600, Easing.CubicOut),
+            MainScroll.TranslateToAsync(0, 0, 600, Easing.CubicOut)
+        );
     }
 
-    protected override void OnDisappearing()
+    private async void CargarNotificaciones()
     {
-        base.OnDisappearing();
-        if (_subscribed)
-        {
-            SignalRService.NotificacionRecibida -= OnLiveNotificacion;
-            if (Application.Current != null)
-                Application.Current.RequestedThemeChanged -= OnThemeChanged;
-            _subscribed = false;
-        }
-    }
+        if (_cargando) return;
+        _cargando = true;
 
-    private void OnThemeChanged(object? sender, AppThemeChangedEventArgs e) =>
-        MainThread.BeginInvokeOnMainThread(() =>
-        {
-            ActualizarSegmentos();
-            AplicarFiltroYContadores();
-        });
-
-    private void OnLiveNotificacion(NotificacionDto notif)
-    {
-        if (_todas.Any(n => n.Idnotificacion == notif.Idnotificacion)) return;
-        _todas.Insert(0, notif);
-        AplicarFiltroYContadores();
-    }
-
-    private async Task CargarNotificacionesAsync()
-    {
         LoadingIndicator.IsRunning = true;
         LoadingIndicator.IsVisible = true;
+        _notificaciones.Clear();
+        ActualizarNuevas();
 
         try
         {
+            // Cargar proyectos para poder mostrar el nombre del proyecto en cada notificación
+            var proyectos = UserSession.EsArquitecto
+                ? await ApiService.GetProyectosByArquitectoAsync(UserSession.Idusuario)
+                : await ApiService.GetProyectosByClienteAsync(UserSession.Idusuario);
+            var proyectosDict = proyectos?.ToDictionary(p => p.Idproyecto) ?? new Dictionary<int, ProyectoDto>();
+
             var notifs = await ApiService.GetNotificacionesAsync();
-            _todas.Clear();
-            if (notifs != null)
+
+            foreach (var n in (notifs ?? new List<NotificacionDto>()))
             {
-                _todas.AddRange(notifs.OrderByDescending(n => n.Fechaenvio));
+                // Se muestra como "nueva" durante esta visita si aún no estaba leída
+                string proyectoNombre = "";
+                if (proyectosDict.TryGetValue(n.Idproyecto, out var p))
+                    proyectoNombre = p.Nombre ?? "";
+
+                _notificaciones.Add(new NotificacionVm(n, n.Leida != true, proyectoNombre));
             }
-            AplicarFiltroYContadores();
+            ActualizarNuevas();
+
+            // Marca como leída en el servidor (igual que antes)
+            foreach (var n in (notifs ?? new List<NotificacionDto>()))
+            {
+                if (n.Leida != true)
+                {
+                    await ApiService.MarcarNotificacionLeidaAsync(n.Idnotificacion);
+                }
+            }
         }
-        catch { }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"[NOTIF] Error cargando: {ex}");
+        }
         finally
         {
             LoadingIndicator.IsRunning = false;
             LoadingIndicator.IsVisible = false;
             NotifRefresh.IsRefreshing = false;
+            _cargando = false;
         }
     }
 
-    private void ActualizarSegmentos() =>
-        UiHelper.UpdateSegmentedControl(
-            _filtro,
-            (SegTodas, LblSegTodas, "Todas"),
-            (SegSinLeer, LblSegSinLeer, "SinLeer"),
-            (SegSugerencias, LblSegSugerencias, "Sugerencias"),
-            (SegPlanos, LblSegPlanos, "Planos"));
-
-    private void AplicarFiltroYContadores()
+    // Actualiza la pastilla "N nuevas" y el enlace "Marcar todo como leído"
+    private void ActualizarNuevas()
     {
-        int sinLeer = _todas.Count(n => n.EsNoLeida);
-        LblUnreadSummary.Text = sinLeer == 0
-            ? "Todo al día"
-            : (sinLeer == 1 ? "1 sin leer" : $"{sinLeer} sin leer");
-        BtnMarkAllRead.IsVisible = sinLeer > 0;
-
-        IEnumerable<NotificacionDto> q = _todas;
-        q = _filtro switch
-        {
-            "SinLeer" => q.Where(n => n.EsNoLeida),
-            "Sugerencias" => q.Where(n => n.CategoriaKey == "Sugerencias"),
-            "Planos" => q.Where(n => n.CategoriaKey == "Planos"),
-            _ => q
-        };
-
-        var lista = q.ToList();
-        _visibles.Clear();
-        foreach (var item in lista) _visibles.Add(item);
-
-        LblEmptyDesc.Text = _filtro switch
-        {
-            "SinLeer" => "No tienes notificaciones sin leer.",
-            "Sugerencias" => "Aún no hay avisos de sugerencias.",
-            "Planos" => "Aún no hay cambios de versiones en los planos.",
-            _ => "Te avisaremos aquí cuando haya cambios en planos, versiones o sugerencias."
-        };
+        int nuevas = _notificaciones.Count(v => v.EsNueva);
+        NuevasBadge.IsVisible = nuevas > 0;
+        NuevasLabel.Text = nuevas == 1 ? "1 nueva" : $"{nuevas} nuevas";
+        MarcarTodoLabel.IsVisible = _notificaciones.Count > 0;
     }
 
-    private void OnFilterTapped(object? sender, TappedEventArgs e)
+    private void OnMarcarTodoTapped(object? sender, TappedEventArgs e)
     {
-        if (e.Parameter is not string key) return;
-        _filtro = key;
-        UiHelper.HapticClick();
-        ActualizarSegmentos();
-        AplicarFiltroYContadores();
+        foreach (var v in _notificaciones)
+            v.EsNueva = false;
+        ActualizarNuevas();
     }
 
-    private async void OnMarkAllReadTapped(object? sender, TappedEventArgs e)
+    private void OnRefresh(object? sender, EventArgs e)
     {
-        UiHelper.HapticClick();
-        var pendientes = _todas.Where(n => n.EsNoLeida).ToList();
-        if (pendientes.Count == 0) return;
-
-        foreach (var n in pendientes) n.Leida = true;
-        AplicarFiltroYContadores();
-
-        var (ok, _) = await ApiService.MarcarTodasNotificacionesLeidasAsync();
-        if (!ok)
-        {
-            // Fallback paralelo si el servidor remoto aún no desplegó /leer-todas
-            await Task.WhenAll(pendientes.Select(n => ApiService.MarcarNotificacionLeidaAsync(n.Idnotificacion)));
-        }
-
-        await UiHelper.ShowToastAsync(AppleToast, AppleToastMessage, "Todas marcadas como leídas");
+        CargarNotificaciones();
     }
 
-    private async void OnNotificationCardTapped(object? sender, TappedEventArgs e)
+    private async void OnCloseClicked(object? sender, EventArgs e)
     {
-        if (e.Parameter is not NotificacionDto notif) return;
-        UiHelper.HapticClick();
-
-        if (notif.EsNoLeida)
-        {
-            notif.Leida = true;
-            AplicarFiltroYContadores();
-            _ = ApiService.MarcarNotificacionLeidaAsync(notif.Idnotificacion);
-        }
-
-        if (notif.Idproyecto <= 0) return;
-
-        var proyecto = await ApiService.GetProyectoByIdAsync(notif.Idproyecto);
-        if (proyecto != null)
-            UserSession.ActiveProject = proyecto;
-
         await Navigation.PopModalAsync();
-
-        if (notif.CategoriaKey == "Sugerencias" && Application.Current?.Windows.FirstOrDefault()?.Page is Page rootPage)
-        {
-            await rootPage.Navigation.PushModalAsync(new SuggestionsPage(notif.Idproyecto));
-        }
-        else if (notif.CategoriaKey == "Planos" && Shell.Current != null)
-        {
-            string route = UserSession.EsArquitecto ? "//ArchitectDesignPage" : "//DesignPage";
-            await Shell.Current.GoToAsync(route);
-        }
     }
 
-    private async void OnRefresh(object? sender, EventArgs e) =>
-        await CargarNotificacionesAsync();
-
-    private async void OnCloseClicked(object? sender, EventArgs e) =>
-        await Navigation.PopModalAsync();
-
-    private async void OnDeleteClicked(object? sender, TappedEventArgs e)
+    private async void OnDeleteSwiped(object? sender, EventArgs e)
     {
-        if (e.Parameter is not NotificacionDto notif) return;
-        UiHelper.HapticClick();
+        if (sender is not SwipeItem item || item.CommandParameter is not NotificacionVm vm) return;
+        if (!vm.PuedeEliminar) return;
 
-        _todas.Remove(notif);
-        _visibles.Remove(notif);
-        AplicarFiltroYContadores();
+        LoadingIndicator.IsRunning = true;
+        LoadingIndicator.IsVisible = true;
+        var (success, _) = await ApiService.EliminarNotificacionAsync(vm.Dto.Idnotificacion);
+        LoadingIndicator.IsRunning = false;
+        LoadingIndicator.IsVisible = false;
 
-        var (success, _) = await ApiService.EliminarNotificacionAsync(notif.Idnotificacion);
-        if (!success)
+        if (success)
         {
-            await CargarNotificacionesAsync();
+            _notificaciones.Remove(vm);
+            ActualizarNuevas();
         }
     }
+}
+
+// ─── Modelo de presentación de cada notificación ───
+public class NotificacionVm : INotifyPropertyChanged
+{
+    public NotificacionDto Dto { get; }
+    public string Titulo { get; }
+    public string Mensaje { get; }
+    public string Fecha { get; }
+    public string ProyectoNombre { get; }
+    public bool PuedeEliminar { get; }
+
+    private bool _esNueva;
+    public bool EsNueva
+    {
+        get => _esNueva;
+        set
+        {
+            if (_esNueva == value) return;
+            _esNueva = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(EsNueva)));
+        }
+    }
+
+    public NotificacionVm(NotificacionDto dto, bool esNueva, string proyectoNombre)
+    {
+        Dto = dto;
+        Titulo = string.IsNullOrWhiteSpace(dto.Tipo) ? "Notificación" : dto.Tipo;
+        Mensaje = dto.Mensaje ?? "";
+        Fecha = dto.FechaFormateada ?? "";
+        ProyectoNombre = proyectoNombre;
+        PuedeEliminar = UserSession.EsArquitecto;   // el servidor solo permite borrar al arquitecto
+        _esNueva = esNueva;
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
 }
