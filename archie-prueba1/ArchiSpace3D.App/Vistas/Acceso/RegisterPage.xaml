@@ -1,0 +1,312 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="ArchiSpace3D.Views.RegisterPage"
+             NavigationPage.HasNavigationBar="False"
+             BackgroundColor="#060B16">
+
+    <Grid x:Name="RootGrid">
+        <!-- Hero arquitectónico de villa al atardecer -->
+        <Image x:Name="BgImage"
+               Source="bg_login.jpg"
+               Aspect="AspectFill"
+               Opacity="1"
+               HorizontalOptions="Fill"
+               VerticalOptions="Fill" />
+
+        <!-- Fundido cinematográfico continuo sin caja ni bordes -->
+        <Border x:Name="HeroFadeOverlay"
+                StrokeThickness="0"
+                Grid.ColumnSpan="2"
+                InputTransparent="True">
+            <Border.Background>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#00060B16" Offset="0.00" />
+                    <GradientStop Color="#00060B16" Offset="0.22" />
+                    <GradientStop Color="#CC060B16" Offset="0.34" />
+                    <GradientStop Color="#FA060B16" Offset="0.45" />
+                    <GradientStop Color="#FF060B16" Offset="0.58" />
+                </LinearGradientBrush>
+            </Border.Background>
+        </Border>
+
+        <!-- Contenido limpio flotando sin marcos -->
+        <Border x:Name="FormCard"
+                BackgroundColor="Transparent"
+                StrokeThickness="0"
+                Margin="0,220,0,0"
+                VerticalOptions="Fill"
+                HorizontalOptions="Fill">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="0" />
+            </Border.StrokeShape>
+
+            <ScrollView VerticalOptions="Fill" VerticalScrollBarVisibility="Never">
+                <VerticalStackLayout x:Name="MainLayout"
+                                     Spacing="10"
+                                     Padding="24,10,24,22"
+                                     VerticalOptions="Start">
+
+                    <!-- Encabezado con botón regresar y marca -->
+                    <Grid>
+                        <HorizontalStackLayout Spacing="10"
+                                               HorizontalOptions="Center"
+                                               VerticalOptions="Center">
+                            <Border WidthRequest="38"
+                                    HeightRequest="38"
+                                    BackgroundColor="#060D1E"
+                                    Stroke="#28FFFFFF"
+                                    StrokeThickness="0.8"
+                                    Padding="0">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="12" />
+                                </Border.StrokeShape>
+                                <Image Source="archie_brand_icon.jpg"
+                                       Aspect="AspectFill"
+                                       WidthRequest="38"
+                                       HeightRequest="38" />
+                            </Border>
+                            <Label Text="Únete a Archie"
+                                   FontSize="22"
+                                   FontAttributes="Bold"
+                                   CharacterSpacing="-0.4"
+                                   TextColor="#FFFFFF"
+                                   VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+
+                        <Border WidthRequest="40"
+                                HeightRequest="40"
+                                HorizontalOptions="Start"
+                                VerticalOptions="Center"
+                                BackgroundColor="#14FFFFFF"
+                                Stroke="#1EFFFFFF"
+                                StrokeThickness="0.8">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="20" />
+                            </Border.StrokeShape>
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnBackClicked" />
+                            </Border.GestureRecognizers>
+                            <Path Data="M15,18 L9,12 L15,6"
+                                  Stroke="#F8FAFC"
+                                  StrokeThickness="1.8"
+                                  StrokeLineCap="Round"
+                                  StrokeLineJoin="Round"
+                                  WidthRequest="18"
+                                  HeightRequest="18"
+                                  Aspect="Uniform"
+                                  HorizontalOptions="Center"
+                                  VerticalOptions="Center" />
+                        </Border>
+                    </Grid>
+
+                    <Label Text="Crea tu cuenta para diseñar y recorrer en 3D y AR"
+                           FontSize="12.5"
+                           TextColor="#94A3B8"
+                           HorizontalTextAlignment="Center" />
+
+                    <!-- Nombre y Apellido -->
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                        <VerticalStackLayout Spacing="4">
+                            <Label Text="Nombre"
+                                   FontSize="12"
+                                   TextColor="#94A3B8"
+                                   Margin="6,0,0,0" />
+                            <Border BackgroundColor="#14FFFFFF"
+                                    Stroke="#1EFFFFFF"
+                                    StrokeThickness="0.8"
+                                    HeightRequest="46"
+                                    Padding="14,0">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="15" />
+                                </Border.StrokeShape>
+                                <Entry x:Name="RegNombreEntry"
+                                       Placeholder="Tu nombre"
+                                       ReturnType="Next"
+                                       FontSize="14.5"
+                                       BackgroundColor="Transparent"
+                                       TextColor="#F8FAFC"
+                                       PlaceholderColor="#64748B"
+                                       VerticalOptions="Center" />
+                            </Border>
+                        </VerticalStackLayout>
+
+                        <VerticalStackLayout Grid.Column="1" Spacing="4">
+                            <Label Text="Apellido"
+                                   FontSize="12"
+                                   TextColor="#94A3B8"
+                                   Margin="6,0,0,0" />
+                            <Border BackgroundColor="#14FFFFFF"
+                                    Stroke="#1EFFFFFF"
+                                    StrokeThickness="0.8"
+                                    HeightRequest="46"
+                                    Padding="14,0">
+                                <Border.StrokeShape>
+                                    <RoundRectangle CornerRadius="15" />
+                                </Border.StrokeShape>
+                                <Entry x:Name="RegApellidoEntry"
+                                       Placeholder="Tu apellido"
+                                       ReturnType="Next"
+                                       FontSize="14.5"
+                                       BackgroundColor="Transparent"
+                                       TextColor="#F8FAFC"
+                                       PlaceholderColor="#64748B"
+                                       VerticalOptions="Center" />
+                            </Border>
+                        </VerticalStackLayout>
+                    </Grid>
+
+                    <!-- Correo electrónico -->
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Correo electrónico"
+                               FontSize="12"
+                               TextColor="#94A3B8"
+                               Margin="6,0,0,0" />
+                        <Border BackgroundColor="#14FFFFFF"
+                                Stroke="#1EFFFFFF"
+                                StrokeThickness="0.8"
+                                HeightRequest="46"
+                                Padding="14,0">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="15" />
+                            </Border.StrokeShape>
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                <Path Data="M4,4 H20 C21.1,4 22,4.9 22,6 V18 C22,19.1 21.1,20 20,20 H4 C2.9,20 2,19.1 2,18 V6 C2,4.9 2.9,4 4,4 Z M22,6 L12,13 L2,6"
+                                      Stroke="#93C5FD"
+                                      StrokeThickness="1.5"
+                                      StrokeLineCap="Round"
+                                      StrokeLineJoin="Round"
+                                      WidthRequest="17"
+                                      HeightRequest="17"
+                                      Aspect="Uniform"
+                                      VerticalOptions="Center" />
+                                <Entry x:Name="RegEmailEntry"
+                                       Grid.Column="1"
+                                       Placeholder="correo@ejemplo.com"
+                                       Keyboard="Email"
+                                       ReturnType="Next"
+                                       FontSize="14.5"
+                                       BackgroundColor="Transparent"
+                                       TextColor="#F8FAFC"
+                                       PlaceholderColor="#64748B"
+                                       VerticalOptions="Center" />
+                            </Grid>
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <!-- Contraseña -->
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Contraseña (mín. 6 caracteres)"
+                               FontSize="12"
+                               TextColor="#94A3B8"
+                               Margin="6,0,0,0" />
+                        <Border BackgroundColor="#14FFFFFF"
+                                Stroke="#1EFFFFFF"
+                                StrokeThickness="0.8"
+                                HeightRequest="46"
+                                Padding="14,0,4,0">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="15" />
+                            </Border.StrokeShape>
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                <Path Data="M5,11 H19 C20.1,11 21,11.9 21,13 V20 C21,21.1 20.1,22 19,22 H5 C3.9,22 3,21.1 3,20 V13 C3,11.9 3.9,11 5,11 Z M7,11 V7 C7,4.24 9.24,2 12,2 C14.76,2 17,4.24 17,7 V11"
+                                      Stroke="#93C5FD"
+                                      StrokeThickness="1.5"
+                                      StrokeLineCap="Round"
+                                      StrokeLineJoin="Round"
+                                      WidthRequest="17"
+                                      HeightRequest="17"
+                                      Aspect="Uniform"
+                                      VerticalOptions="Center" />
+                                <Entry x:Name="RegPasswordEntry"
+                                       Grid.Column="1"
+                                       Placeholder="Crea una contraseña segura"
+                                       IsPassword="True"
+                                       FontSize="14.5"
+                                       BackgroundColor="Transparent"
+                                       TextColor="#F8FAFC"
+                                       PlaceholderColor="#64748B"
+                                       VerticalOptions="Center" />
+                                <ImageButton x:Name="RegPasswordToggleIcon"
+                                             Grid.Column="2"
+                                             Source="ic_eye_off_white.svg"
+                                             BackgroundColor="Transparent"
+                                             HeightRequest="40"
+                                             WidthRequest="40"
+                                             Padding="10"
+                                             Opacity="0.8"
+                                             VerticalOptions="Center"
+                                             Clicked="OnToggleRegPasswordVisibility" />
+                            </Grid>
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <!-- Selector de Rol -->
+                    <VerticalStackLayout Spacing="4">
+                        <Label Text="Tipo de cuenta"
+                               FontSize="12"
+                               TextColor="#94A3B8"
+                               Margin="6,0,0,0" />
+                        <Border BackgroundColor="#14FFFFFF"
+                                Stroke="#1EFFFFFF"
+                                StrokeThickness="0.8"
+                                HeightRequest="46"
+                                Padding="14,0">
+                            <Border.StrokeShape>
+                                <RoundRectangle CornerRadius="15" />
+                            </Border.StrokeShape>
+                            <Picker x:Name="RegRolPicker"
+                                    Title="Selecciona tu perfil"
+                                    FontSize="14.5"
+                                    BackgroundColor="Transparent"
+                                    TextColor="#F8FAFC"
+                                    TitleColor="#64748B"
+                                    VerticalOptions="Center">
+                                <Picker.ItemsSource>
+                                    <x:Array Type="{x:Type x:String}">
+                                        <x:String>Cliente</x:String>
+                                        <x:String>Arquitecto</x:String>
+                                    </x:Array>
+                                </Picker.ItemsSource>
+                            </Picker>
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <!-- Botón Crear Cuenta tipo cápsula -->
+                    <Button x:Name="BtnSubmitRegister"
+                            Text="Crear Cuenta"
+                            Clicked="OnSubmitRegisterClicked"
+                            BackgroundColor="#2563EB"
+                            TextColor="White"
+                            FontSize="15.5"
+                            FontAttributes="Bold"
+                            CornerRadius="25"
+                            HeightRequest="50"
+                            Margin="0,6,0,0">
+                        <Button.Shadow>
+                            <Shadow Brush="#2563EB" Offset="0,6" Radius="18" Opacity="0.32" />
+                        </Button.Shadow>
+                    </Button>
+
+                    <!-- Pie para volver -->
+                    <HorizontalStackLayout Spacing="6" HorizontalOptions="Center" Margin="0,2,0,0">
+                        <Label Text="¿Ya tienes cuenta?"
+                               FontSize="13.5"
+                               TextColor="#94A3B8"
+                               VerticalOptions="Center" />
+                        <Label Text="Inicia sesión"
+                               FontSize="13.5"
+                               FontAttributes="Bold"
+                               TextColor="#60A5FA"
+                               VerticalOptions="Center">
+                            <Label.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnBackClicked" />
+                            </Label.GestureRecognizers>
+                        </Label>
+                    </HorizontalStackLayout>
+
+                </VerticalStackLayout>
+            </ScrollView>
+        </Border>
+    </Grid>
+</ContentPage>

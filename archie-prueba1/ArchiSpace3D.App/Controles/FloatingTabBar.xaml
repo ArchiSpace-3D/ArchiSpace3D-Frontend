@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="ArchiSpace3D.Controls.FloatingTabBar"
+             VerticalOptions="End"
+             HorizontalOptions="Fill">
+
+    <Border x:Name="DockContainer"
+            BackgroundColor="{AppThemeBinding Light=#F5FFFFFF, Dark=#F216171B}"
+            Stroke="{AppThemeBinding Light=#14000000, Dark=#1FFFFFFF}"
+            StrokeThickness="0.8"
+            Margin="14,6,14,12"
+            Padding="6"
+            HeightRequest="62"
+            VerticalOptions="End"
+            HorizontalOptions="Fill">
+        <Border.StrokeShape>
+            <RoundRectangle CornerRadius="31"/>
+        </Border.StrokeShape>
+        <Border.Shadow>
+            <Shadow Brush="#000000" Offset="0,6" Radius="18" Opacity="0.22"/>
+        </Border.Shadow>
+
+        <Grid ColumnDefinitions="*,*,*,*,*" ColumnSpacing="4" VerticalOptions="Center">
+
+            <Border x:Name="Bg0" Grid.Column="0" BackgroundColor="Transparent" StrokeThickness="0" HeightRequest="50">
+                <Border.StrokeShape><RoundRectangle CornerRadius="25"/></Border.StrokeShape>
+                <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnTabTapped" CommandParameter="0"/></Border.GestureRecognizers>
+                <Image x:Name="Icon0" Source="{AppThemeBinding Light=nav_home.svg, Dark=nav_home_white.svg}" WidthRequest="23" HeightRequest="23" HorizontalOptions="Center" VerticalOptions="Center"/>
+            </Border>
+
+            <Border x:Name="Bg1" Grid.Column="1" BackgroundColor="Transparent" StrokeThickness="0" HeightRequest="50">
+                <Border.StrokeShape><RoundRectangle CornerRadius="25"/></Border.StrokeShape>
+                <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnTabTapped" CommandParameter="1"/></Border.GestureRecognizers>
+                <Image x:Name="Icon1" Source="{AppThemeBinding Light=nav_layers.svg, Dark=nav_layers_white.svg}" WidthRequest="23" HeightRequest="23" HorizontalOptions="Center" VerticalOptions="Center"/>
+            </Border>
+
+            <Border x:Name="Bg2" Grid.Column="2" BackgroundColor="Transparent" StrokeThickness="0" HeightRequest="50">
+                <Border.StrokeShape><RoundRectangle CornerRadius="25"/></Border.StrokeShape>
+                <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnTabTapped" CommandParameter="2"/></Border.GestureRecognizers>
+                <Image x:Name="Icon2" Source="{AppThemeBinding Light=nav_clients.svg, Dark=nav_clients_white.svg}" WidthRequest="23" HeightRequest="23" HorizontalOptions="Center" VerticalOptions="Center"/>
+            </Border>
+
+            <Border x:Name="Bg3" Grid.Column="3" BackgroundColor="Transparent" StrokeThickness="0" HeightRequest="50">
+                <Border.StrokeShape><RoundRectangle CornerRadius="25"/></Border.StrokeShape>
+                <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnTabTapped" CommandParameter="3"/></Border.GestureRecognizers>
+                <Image x:Name="Icon3" Source="{AppThemeBinding Light=nav_measure_dark.svg, Dark=nav_measure_white.svg}" WidthRequest="23" HeightRequest="23" HorizontalOptions="Center" VerticalOptions="Center"/>
+            </Border>
+
+            <Border x:Name="Bg4" Grid.Column="4" BackgroundColor="Transparent" StrokeThickness="0" HeightRequest="50">
+                <Border.StrokeShape><RoundRectangle CornerRadius="25"/></Border.StrokeShape>
+                <Border.GestureRecognizers><TapGestureRecognizer Tapped="OnTabTapped" CommandParameter="4"/></Border.GestureRecognizers>
+                <Grid WidthRequest="30" HeightRequest="30" HorizontalOptions="Center" VerticalOptions="Center">
+                    <Border x:Name="AvatarRing" WidthRequest="28" HeightRequest="28" StrokeThickness="1.8"
+                            BackgroundColor="#2C2C2E" Stroke="#3DFFFFFF" HorizontalOptions="Center" VerticalOptions="Center">
+                        <Border.StrokeShape><RoundRectangle CornerRadius="14"/></Border.StrokeShape>
+                        <Grid>
+                            <Image x:Name="AvatarImage" Aspect="AspectFill" IsVisible="False" HorizontalOptions="Fill" VerticalOptions="Fill"/>
+                            <Label x:Name="AvatarInitialLabel" Text="C" FontSize="12" FontAttributes="Bold"
+                                   TextColor="#FFFFFF" HorizontalTextAlignment="Center" VerticalTextAlignment="Center"/>
+                        </Grid>
+                    </Border>
+                    <Border x:Name="ProfileDot" IsVisible="False" WidthRequest="9" HeightRequest="9"
+                            BackgroundColor="#FF3B30" Stroke="#16171B" StrokeThickness="1.5"
+                            HorizontalOptions="End" VerticalOptions="End" Margin="0,0,-1,-1">
+                        <Border.StrokeShape><RoundRectangle CornerRadius="4.5"/></Border.StrokeShape>
+                    </Border>
+                </Grid>
+            </Border>
+
+        </Grid>
+    </Border>
+</ContentView>

@@ -7,10 +7,37 @@
     <link rel="stylesheet" href="cad/cad_styles.css">
 </head>
 <body id="gridBody">
+    <video id="ar-camera-bg" autoplay playsinline muted></video>
     <div id="canvas-container">
         <canvas id="canvas"></canvas>
     </div>
     <div id="three-container"></div>
+    <div id="ar-hud" style="display:none;">
+        <button class="hud-chip" onclick="adjustArScale(-0.2)">−</button>
+        <span id="ar-scale-label">Escala 1.0×</span>
+        <button class="hud-chip" onclick="adjustArScale(0.2)">+</button>
+        <span class="hud-sep"></span>
+        <button class="hud-chip" onclick="adjustArHeight(-15)" title="Bajar">↓</button>
+        <button class="hud-chip" onclick="adjustArHeight(15)" title="Subir">↑</button>
+        <button class="hud-chip" onclick="rotateArMaquette()" title="Rotar 45°">⟳</button>
+    </div>
+    <div id="floor-bar" style="display:none;"></div>
+    <button id="vr-gyro-badge" style="display:none;" onclick="vrRecenter()" title="Re-centrar horizonte VR">Giroscopio · Centrar</button>
+    <div id="vr-rooms" style="display:none;"></div>
+    <div id="vr-hud" style="display:none;">
+        <div class="vr-dpad">
+            <button class="vr-btn" onpointerdown="startVrMove(0,-1)" onpointerup="stopVrMove()" onpointercancel="stopVrMove()" onpointerleave="stopVrMove()" title="Izquierda">◄</button>
+            <button class="vr-btn" onpointerdown="startVrMove(1,0)" onpointerup="stopVrMove()" onpointercancel="stopVrMove()" onpointerleave="stopVrMove()" title="Avanzar">▲</button>
+            <button class="vr-btn" onpointerdown="startVrMove(-1,0)" onpointerup="stopVrMove()" onpointercancel="stopVrMove()" onpointerleave="stopVrMove()" title="Retroceder">▼</button>
+            <button class="vr-btn" onpointerdown="startVrMove(0,1)" onpointerup="stopVrMove()" onpointercancel="stopVrMove()" onpointerleave="stopVrMove()" title="Derecha">►</button>
+        </div>
+        <div class="vr-actions">
+            <button id="btn-vr-recenter" class="hud-chip" onclick="vrRecenter()" title="Centrar vista">⟲</button>
+            <button id="btn-vr-stereo" class="hud-chip" onclick="toggleVrStereo()">VR Dual</button>
+            <button id="btn-vr-fs" class="hud-chip" onclick="toggleVrFullscreen()">Cine</button>
+        </div>
+    </div>
+    <div id="vr-stereo-divider" style="display:none;"></div>
     <div id="toast"></div>
 
     <!-- Inspector modal Cupertino -->
@@ -69,7 +96,9 @@
     <script src="cad/cad_input.js"></script>
     <script src="cad/cad_render2d.js"></script>
     <script src="cad/cad_dxf.js"></script>
+    <script src="cad/cad_materials.js"></script>
     <script src="cad/cad_engine3d.js"></script>
+    <script src="cad/cad_vr.js"></script>
     <script src="cad/cad_templates.js"></script>
     <script src="cad/cad_interop.js"></script>
 </body>

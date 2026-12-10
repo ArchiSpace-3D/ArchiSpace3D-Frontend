@@ -1,0 +1,40 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <PackageReference Include="Microsoft.Maui.Graphics" Version="10.0.101" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+    <Using Include="Microsoft.Maui.Graphics" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\ArchiSpace3D.App\Utilidades\ValidacionArchie.cs" Link="Source\ValidacionArchie.cs" />
+    <Compile Include="..\ArchiSpace3D.App\Modelos\ProyectoModels.cs" Link="Source\ProyectoModels.cs" />
+    <Compile Include="..\ArchiSpace3D.App\Modelos\JsonConverters.cs" Link="Source\JsonConverters.cs" />
+    <Compile Include="..\ArchiSpace3D.App\Modelos\AuthModels.cs" Link="Source\AuthModels.cs" />
+    <Compile Include="..\ArchiSpace3D.App\ModelosVista\BaseViewModel.cs" Link="Source\BaseViewModel.cs" />
+    <Compile Include="..\ArchiSpace3D.App\ModelosVista\ArchitectClientsViewModel.cs" Link="Source\ArchitectClientsViewModel.cs" />
+    <Compile Include="..\ArchiSpace3D.App\ModelosVista\NotificationsViewModel.cs" Link="Source\NotificationsViewModel.cs" />
+    <Compile Include="..\ArchiSpace3D.App\ModelosVista\SpacesViewModel.cs" Link="Source\SpacesViewModel.cs" />
+    <Compile Include="..\ArchiSpace3D.App\ModelosVista\SuggestionsViewModel.cs" Link="Source\SuggestionsViewModel.cs" />
+    <Compile Include="..\ArchiSpace3D.App\Servicios\LocalCacheService.cs" Link="Source\LocalCacheService.cs" />
+    <Compile Include="..\ArchiSpace3D.App\Servicios\ResilientHttpHelper.cs" Link="Source\ResilientHttpHelper.cs" />
+    <Compile Include="..\ArchiSpace3D.App\Servicios\ArMeasureHelper.cs" Link="Source\ArMeasureHelper.cs" />
+    <Compile Include="..\ArchiSpace3D.App\Servicios\ArMeasureReportHelper.cs" Link="Source\ArMeasureReportHelper.cs" />
+    <Compile Include="..\ArchiSpace3D.App\Utilidades\GyroMathHelper.cs" Link="Source\GyroMathHelper.cs" />
+  </ItemGroup>
+
+</Project>

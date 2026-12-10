@@ -1,4 +1,10 @@
 // ==================== EVENTOS TÁCTILES / PUNTERO ====================
+let wallPressStartScreen = null;
+
+canvas.addEventListener('touchmove', (e) => {
+    if (measureDialog.style.display !== 'block' && e.cancelable) e.preventDefault();
+}, { passive: false });
+
 canvas.addEventListener('pointerdown', (e) => {
     if (measureDialog.style.display === 'block') return;
     activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
@@ -8,12 +14,16 @@ canvas.addEventListener('pointerdown', (e) => {
         isDrawing = false;
         draggingModuleIndex = -1;
         rectStart = null; rectEnd = null;
+        wallPressStartScreen = null;
         const pts = Array.from(activePointers.values());
         lastPinchDist = Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
         lastPinchCenter = { x: (pts[0].x + pts[1].x) / 2, y: (pts[0].y + pts[1].y) / 2 };
         return;
     }
     if (activePointers.size > 1) return;
+
+    try { if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId); } catch (_) {}
+    panStartScreen = { x: e.clientX, y: e.clientY };
 
     const wp = getWorldPos(e.clientX, e.clientY);
 
@@ -27,10 +37,17 @@ canvas.addEventListener('pointerdown', (e) => {
     }
 
     if (isReadOnly || mode === 'pan') {
-        panStartScreen = { x: e.clientX, y: e.clientY };
         panInitialOffset = { x: offsetX, y: offsetY };
         if (!isReadOnly) {
-            const hitMod = hitTestModule(wp.x, wp.y);
+            // Priorizar objetos pequeños; limitar exclusión de muro en zooms alejados para poder arrastrar cuartos pequeños
+            let hitMod = hitTestModuleFiltered(wp.x, wp.y, false);
+            if (hitMod < 0) {
+                const wallTol = Math.min(16, 10 / Math.max(0.25, zoom));
+                const roomInset = Math.min(12, 8 / Math.max(0.25, zoom));
+                if (!findNearestWallProjection(wp.x, wp.y, wallTol)) {
+                    hitMod = hitTestModuleFiltered(wp.x, wp.y, true, roomInset);
+                }
+            }
             if (hitMod >= 0) {
                 draggingModuleIndex = hitMod;
                 moduleMovedDuringDrag = false;
@@ -92,8 +109,10 @@ canvas.addEventListener('pointerdown', (e) => {
     }
 
     if (mode === 'walls') {
+        wallPressStartScreen = { x: e.clientX, y: e.clientY };
         if (!tempStartPoint) {
             tempStartPoint = { x: finalPos.x, y: finalPos.y };
+            tempEndPoint = null;
             draw2D();
         } else {
             let endCandidate = applyOrtho(tempStartPoint, finalPos);
@@ -101,6 +120,7 @@ canvas.addEventListener('pointerdown', (e) => {
             if (snapEnd && !snapOrthogonal) endCandidate = snapEnd;
 
             tempEndPoint = { x: endCandidate.x, y: endCandidate.y };
+            wallPressStartScreen = null;
             const currentLength = Math.max(0.1, Math.hypot(tempEndPoint.x - tempStartPoint.x, tempEndPoint.y - tempStartPoint.y) / SCALE).toFixed(2);
             openWallDialog("Crear Muro", currentLength, -1, -1);
         }
@@ -110,10 +130,23 @@ canvas.addEventListener('pointerdown', (e) => {
     if (mode === 'freehand') {
         isDrawing = true;
         currentPath = [{ x: finalPos.x, y: finalPos.y }];
+        draw2D();
     }
 });
 
+let _draw2DRafPending = false;
+function scheduleDraw2D() {
+    if (typeof requestAnimationFrame !== 'function') { draw2D(); return; }
+    if (_draw2DRafPending) return;
+    _draw2DRafPending = true;
+    requestAnimationFrame(() => {
+        _draw2DRafPending = false;
+        draw2D();
+    });
+}
+
 canvas.addEventListener('pointermove', (e) => {
+    if (measureDialog.style.display === 'block') return;
     if (activePointers.has(e.pointerId)) {
         activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     }
@@ -131,7 +164,7 @@ canvas.addEventListener('pointermove', (e) => {
             const zoomRatio = zoom / oldZoom;
             offsetX = newCenter.x - (newCenter.x - offsetX) * zoomRatio;
             offsetY = newCenter.y - (newCenter.y - offsetY) * zoomRatio;
-            draw2D();
+            scheduleDraw2D();
         }
         lastPinchCenter = newCenter;
         lastPinchDist = newDist;
@@ -156,14 +189,14 @@ canvas.addEventListener('pointermove', (e) => {
             ny = Math.round(ny / GRID_STEP) * GRID_STEP;
         }
         m.x = nx; m.y = ny;
-        draw2D();
+        scheduleDraw2D();
         return;
     }
 
     if ((isReadOnly || mode === 'pan') && isDrawing) {
         offsetX = panInitialOffset.x + (e.clientX - panStartScreen.x);
         offsetY = panInitialOffset.y + (e.clientY - panStartScreen.y);
-        draw2D();
+        scheduleDraw2D();
         return;
     }
 
@@ -172,7 +205,7 @@ canvas.addEventListener('pointermove', (e) => {
     if (mode === 'rect' && isDrawing && rectStart) {
         const target = currentSnapPoint || wp;
         rectEnd = { x: target.x, y: target.y };
-        draw2D();
+        scheduleDraw2D();
         return;
     }
 
@@ -180,29 +213,34 @@ canvas.addEventListener('pointermove', (e) => {
         let target = applyOrtho(tempStartPoint, wp);
         if (currentSnapPoint && !snapOrthogonal) target = currentSnapPoint;
         tempEndPoint = { x: target.x, y: target.y };
-        draw2D();
+        scheduleDraw2D();
         return;
     }
 
     if (mode === 'freehand' && isDrawing) {
         let target = wp;
-        if (snapOrthogonal && currentPath.length > 0) {
-            target = applyOrtho(currentPath[currentPath.length - 1], wp);
+        if (snapGridEnabled) {
+            target = {
+                x: Math.round(target.x / GRID_STEP) * GRID_STEP,
+                y: Math.round(target.y / GRID_STEP) * GRID_STEP
+            };
         }
         if (currentSnapPoint && currentSnapPoint.kind !== 'grid') target = currentSnapPoint;
         const last = currentPath[currentPath.length - 1];
         if (!last || Math.hypot(target.x - last.x, target.y - last.y) >= 4 / zoom) {
             currentPath.push({ x: target.x, y: target.y });
-            draw2D();
+            scheduleDraw2D();
         }
     }
 });
 
 canvas.addEventListener('pointerup', (e) => {
+    try { if (canvas.releasePointerCapture) canvas.releasePointerCapture(e.pointerId); } catch (_) {}
     const wasMultiTouch = multiTouchGesture;
     activePointers.delete(e.pointerId);
     if (activePointers.size === 0) multiTouchGesture = false;
     if (activePointers.size < 2) { lastPinchCenter = null; lastPinchDist = null; }
+    if (measureDialog.style.display === 'block') return;
 
     const movedScreen = Math.hypot(e.clientX - panStartScreen.x, e.clientY - panStartScreen.y);
 
@@ -223,6 +261,7 @@ canvas.addEventListener('pointerup', (e) => {
         isDrawing = false;
         draggingModuleIndex = -1;
         rectStart = null; rectEnd = null;
+        wallPressStartScreen = null;
         currentPath = []; currentSnapPoint = null; activeGuides = [];
         draw2D();
         return;
@@ -236,9 +275,9 @@ canvas.addEventListener('pointerup', (e) => {
         }
         if (!isReadOnly && movedScreen < 8) {
             const wp = getWorldPos(e.clientX, e.clientY);
-            const hitMod = hitTestModule(wp.x, wp.y);
-            if (hitMod >= 0) { openModuleDialog(hitMod); return; }
-            const nearWall = findNearestWallProjection(wp.x, wp.y, 26 / zoom);
+            const smallHit = hitTestModuleFiltered(wp.x, wp.y, false);
+            if (smallHit >= 0) { openModuleDialog(smallHit); return; }
+            const nearWall = findNearestWallProjection(wp.x, wp.y, 22 / zoom);
             if (nearWall) {
                 const seg = points[nearWall.pathIdx];
                 const p1 = seg[nearWall.segIdx], p2 = seg[nearWall.segIdx + 1];
@@ -246,6 +285,26 @@ canvas.addEventListener('pointerup', (e) => {
                 openWallDialog("Editar Muro", len, nearWall.pathIdx, nearWall.segIdx);
                 return;
             }
+            const roomHit = hitTestModuleFiltered(wp.x, wp.y, true);
+            if (roomHit >= 0) { openModuleDialog(roomHit); return; }
+        }
+        return;
+    }
+
+    // Muros de Precisión: soporta tanto tocar-tocar como arrastrar-soltar
+    if (mode === 'walls' && tempStartPoint && wallPressStartScreen) {
+        const dragDist = Math.hypot(e.clientX - wallPressStartScreen.x, e.clientY - wallPressStartScreen.y);
+        wallPressStartScreen = null;
+        if (dragDist >= 22) {
+            const wp = getWorldPos(e.clientX, e.clientY);
+            const snapped = getSnappedPos(wp.x, wp.y);
+            let endCandidate = applyOrtho(tempStartPoint, snapped || wp);
+            const snapEnd = getSnappedPos(endCandidate.x, endCandidate.y);
+            if (snapEnd && !snapOrthogonal) endCandidate = snapEnd;
+            tempEndPoint = { x: endCandidate.x, y: endCandidate.y };
+            const currentLength = Math.max(0.1, Math.hypot(tempEndPoint.x - tempStartPoint.x, tempEndPoint.y - tempStartPoint.y) / SCALE).toFixed(2);
+            openWallDialog("Crear Muro", currentLength, -1, -1);
+            draw2D();
         }
         return;
     }
@@ -283,14 +342,14 @@ canvas.addEventListener('pointerup', (e) => {
     if (mode === 'freehand' && isDrawing) {
         isDrawing = false;
         if (currentPath.length > 1) {
-            const simplified = simplifyPath(currentPath, snapOrthogonal ? 3 : 7);
-            const totalLen = Math.hypot(
-                simplified[simplified.length - 1].x - simplified[0].x,
-                simplified[simplified.length - 1].y - simplified[0].y
-            );
-            if (simplified.length >= 2 && (totalLen > 8 || currentPath.length > 4)) {
+            const rectified = rectifyWallPath(currentPath);
+            let perimeter = 0;
+            for (let i = 0; i + 1 < rectified.length; i++) {
+                perimeter += Math.hypot(rectified[i + 1].x - rectified[i].x, rectified[i + 1].y - rectified[i].y);
+            }
+            if (rectified.length >= 2 && perimeter >= 10) {
                 pushHistory();
-                points.push(simplified);
+                points.push(rectified);
             }
         }
         currentPath = []; currentSnapPoint = null; activeGuides = [];
@@ -300,10 +359,13 @@ canvas.addEventListener('pointerup', (e) => {
 });
 
 canvas.addEventListener('pointercancel', (e) => {
+    try { if (canvas.releasePointerCapture) canvas.releasePointerCapture(e.pointerId); } catch (_) {}
     activePointers.delete(e.pointerId);
     if (activePointers.size === 0) multiTouchGesture = false;
-    isDrawing = false; draggingModuleIndex = -1;
+    isDrawing = false; draggingModuleIndex = -1; wallPressStartScreen = null;
     currentSnapPoint = null; rectStart = null; rectEnd = null; activeGuides = [];
+    currentPath = [];
+    draw2D();
 });
 
 // ==================== DIÁLOGO INSPECTOR ====================

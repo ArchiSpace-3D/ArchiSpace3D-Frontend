@@ -49,7 +49,7 @@ public static class MauiProgram
 #pragma warning restore CA1422
             handler.PlatformView.Settings.MixedContentMode = Android.Webkit.MixedContentHandling.AlwaysAllow;
             handler.PlatformView.Settings.MediaPlaybackRequiresUserGesture = false;
-            if (view is Element el && el.StyleId == "MeasureARWebView")
+            if (view is Element el && (el.StyleId == "MeasureARWebView" || el.StyleId == "CadEditorWebView"))
             {
                 handler.PlatformView.SetWebChromeClient(new ArchiMeasureWebChromeClient());
             }

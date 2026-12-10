@@ -224,6 +224,30 @@ function draw2D() {
     const symStroke = isDarkTheme ? '#AEAEB2' : '#334155';
     const symFill = isDarkTheme ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)';
 
+    // 0. Calco tenue del nivel inferior para alinear muros y escaleras multi-piso
+    if (activeFloorIdx > 0 && Array.isArray(floors) && floors[activeFloorIdx - 1]) {
+        const below = floors[activeFloorIdx - 1];
+        ctx.save();
+        ctx.globalAlpha = 0.22;
+        ctx.strokeStyle = isDarkTheme ? '#60A5FA' : '#3B82F6';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([6, 4]);
+        for (const bp of (below.points || [])) {
+            if (!bp || bp.length < 2) continue;
+            ctx.beginPath();
+            ctx.moveTo(bp[0].x, bp[0].y);
+            for (let i = 1; i < bp.length; i++) ctx.lineTo(bp[i].x, bp[i].y);
+            ctx.stroke();
+        }
+        ctx.setLineDash([]);
+        for (const bm of (below.modules || [])) {
+            if (bm.type === 'stairs' || bm.type === 'column') {
+                drawArchitecturalSymbol(bm, ctx.strokeStyle, 'transparent');
+            }
+        }
+        ctx.restore();
+    }
+
     // 1. Módulos de habitación (Zonas con color semántico + m²)
     for (const m of modules) {
         if ((m.type || 'room') !== 'room') continue;

@@ -64,10 +64,39 @@ let highlightedZone = null;
 let scene, camera, renderer, controls, planGroup, lightsGroup;
 let is3DInitialized = false;
 let is3DActive = false;
+let isRenderPaused = false;
+let anim3DFrmId = null;
 let autoOrbitEnabled = false;
 let cutawayEnabled = false;
+let arCameraEnabled = false;
+let vrWalkEnabled = false;
+let vrStereoEnabled = false;
+let vrFullscreenEnabled = false;
+let arCameraStream = null;
+let arMaquetteScale = 1.0;
+let arMaquetteYOffset = 0;
+let arMaquetteRotY = 0;
+let stereoCam = null;
+let skyDomeMesh = null;
+let pinBeacons3D = [];
 let lightingPreset = 'day';      // day, sunset, night
 let materialStyle = 'maquette';  // maquette, concrete, warm
+let importedGlbModels = [];      // [{ id, name, format, b64, px, py, pz, ry, scale }]
+let importedGlbGroup = null;
+
+let floors = [{ name: 'Nivel 1', elevation: 0, height: 2.8, points: [], modules: [] }];
+let activeFloorIdx = 0;
+let showAllFloors3D = true;
+
+function syncActiveFloorStore() {
+    if (!Array.isArray(floors) || floors.length === 0) {
+        floors = [{ name: 'Nivel 1', elevation: 0, height: 2.8, points: [], modules: [] }];
+        activeFloorIdx = 0;
+    }
+    activeFloorIdx = Math.max(0, Math.min(floors.length - 1, activeFloorIdx));
+    floors[activeFloorIdx].points = points;
+    floors[activeFloorIdx].modules = modules;
+}
 
 function showToast(msg) {
     toastEl.textContent = msg;
@@ -109,23 +138,29 @@ function notifyApp(action, params) {
 }
 
 function computeStats() {
+    syncActiveFloorStore();
     let wallMeters = 0;
     let wallSegments = 0;
-    for (const path of points) {
-        for (let i = 0; i < path.length - 1; i++) {
-            wallMeters += Math.hypot(path[i + 1].x - path[i].x, path[i + 1].y - path[i].y) / SCALE;
-            wallSegments++;
-        }
-    }
     let roomArea = 0;
     let rooms = 0;
-    for (const m of modules) {
-        if ((m.type || 'room') === 'room') {
-            rooms++;
-            roomArea += ((m.w || 100) / SCALE) * ((m.h || 100) / SCALE);
+    let objects = 0;
+    for (const fl of floors) {
+        const fPts = fl.points || [];
+        const fMods = fl.modules || [];
+        for (const path of fPts) {
+            for (let i = 0; i < path.length - 1; i++) {
+                wallMeters += Math.hypot(path[i + 1].x - path[i].x, path[i + 1].y - path[i].y) / SCALE;
+                wallSegments++;
+            }
+        }
+        for (const m of fMods) {
+            objects++;
+            if ((m.type || 'room') === 'room') {
+                rooms++;
+                roomArea += ((m.w || 100) / SCALE) * ((m.h || 100) / SCALE);
+            }
         }
     }
-    // Si no hay módulos de habitación pero sí muros, estimar área por bounding box
     if (roomArea <= 0 && wallSegments >= 3) {
         const b = planBounds();
         if (b) roomArea = ((b.maxX - b.minX) / SCALE) * ((b.maxY - b.minY) / SCALE);
@@ -135,7 +170,9 @@ function computeStats() {
         walls: wallSegments,
         wallMeters: wallMeters.toFixed(1),
         rooms: rooms,
-        objects: modules.length,
+        objects: objects,
+        floors: floors.length,
+        activeFloor: activeFloorIdx + 1,
         canUndo: historyStack.length > 0 ? '1' : '0',
         canRedo: redoStack.length > 0 ? '1' : '0',
         dirty: isDirty ? '1' : '0'
@@ -254,6 +291,65 @@ function simplifyPath(pts, tolerance) {
     return [start, end];
 }
 
+function rectifyWallPath(rawPts) {
+    if (!rawPts || rawPts.length < 2) return [];
+    const tol = (snapOrthogonal ? 12 : 9) / Math.max(0.25, zoom);
+    const simplified = simplifyPath(rawPts, tol).map(p => ({ x: p.x, y: p.y }));
+    if (simplified.length < 2) return simplified;
+
+    // Primer vértice ajustado a vértice existente o cuadrícula
+    const startSnap = getSnappedPos(simplified[0].x, simplified[0].y);
+    if (startSnap) { simplified[0].x = startSnap.x; simplified[0].y = startSnap.y; }
+
+    // Rectificar tramos casi horizontales o verticales y alinear a cuadrícula / vértices
+    const orthoCosTol = snapOrthogonal ? 0.45 : 0.22; // ~26° en Orto, ~12.7° automático
+    for (let i = 1; i < simplified.length; i++) {
+        const prev = simplified[i - 1];
+        const cur = simplified[i];
+        const dx = cur.x - prev.x;
+        const dy = cur.y - prev.y;
+        const len = Math.hypot(dx, dy);
+        if (len < 1) continue;
+
+        if (snapGridEnabled || snapOrthogonal) {
+            if (Math.abs(dy) / len <= orthoCosTol) {
+                cur.y = prev.y;
+                if (snapGridEnabled) cur.x = Math.round(cur.x / GRID_STEP) * GRID_STEP;
+            } else if (Math.abs(dx) / len <= orthoCosTol) {
+                cur.x = prev.x;
+                if (snapGridEnabled) cur.y = Math.round(cur.y / GRID_STEP) * GRID_STEP;
+            } else if (snapGridEnabled) {
+                cur.x = Math.round(cur.x / GRID_STEP) * GRID_STEP;
+                cur.y = Math.round(cur.y / GRID_STEP) * GRID_STEP;
+            }
+        }
+
+        const endSnap = getSnappedPos(cur.x, cur.y);
+        if (endSnap && endSnap.kind !== 'grid') {
+            cur.x = endSnap.x;
+            cur.y = endSnap.y;
+        }
+    }
+
+    // Cerrar lazo limpiamente si termina cerca del inicio
+    const first = simplified[0];
+    const last = simplified[simplified.length - 1];
+    if (simplified.length >= 3 && Math.hypot(last.x - first.x, last.y - first.y) <= 22 / Math.max(0.25, zoom)) {
+        last.x = first.x;
+        last.y = first.y;
+    }
+
+    // Eliminar vértices duplicados consecutivos
+    const clean = [simplified[0]];
+    for (let i = 1; i < simplified.length; i++) {
+        const prev = clean[clean.length - 1];
+        if (Math.hypot(simplified[i].x - prev.x, simplified[i].y - prev.y) >= 3) {
+            clean.push(simplified[i]);
+        }
+    }
+    return clean;
+}
+
 function findNearestWallProjection(wx, wy, maxDistWorld) {
     let best = null, bestD = maxDistWorld;
     for (let pi = 0; pi < points.length; pi++) {
@@ -275,24 +371,28 @@ function findNearestWallProjection(wx, wy, maxDistWorld) {
     return best;
 }
 
-function hitTestModule(wx, wy) {
-    // Priorizar elementos pequeños (puertas, ventanas, muebles, columnas) sobre habitaciones
-    for (const wantRoom of [false, true]) {
-        for (let i = modules.length - 1; i >= 0; i--) {
-            const m = modules[i];
-            const isRoom = (m.type || 'room') === 'room';
-            if (isRoom !== wantRoom) continue;
-            const w = m.w || 100;
-            const h = Math.max(m.h || 100, 24);
-            const cos = Math.cos(-(m.rotation || 0));
-            const sin = Math.sin(-(m.rotation || 0));
-            const lx = (wx - m.x) * cos - (wy - m.y) * sin;
-            const ly = (wx - m.x) * sin + (wy - m.y) * cos;
-            const pad = isRoom ? 4 : 10;
-            if (Math.abs(lx) <= w / 2 + pad && Math.abs(ly) <= h / 2 + pad) return i;
-        }
+function hitTestModuleFiltered(wx, wy, wantRoomOnly, roomBorderInset = 0) {
+    for (let i = modules.length - 1; i >= 0; i--) {
+        const m = modules[i];
+        const isRoom = (m.type || 'room') === 'room';
+        if (isRoom !== wantRoomOnly) continue;
+        const w = Math.max(12, (m.w || 100) - (isRoom ? roomBorderInset * 2 : 0));
+        const h = Math.max(isRoom ? 12 : 24, (m.h || 100) - (isRoom ? roomBorderInset * 2 : 0));
+        const cos = Math.cos(-(m.rotation || 0));
+        const sin = Math.sin(-(m.rotation || 0));
+        const lx = (wx - m.x) * cos - (wy - m.y) * sin;
+        const ly = (wx - m.x) * sin + (wy - m.y) * cos;
+        const pad = isRoom ? (roomBorderInset > 0 ? 0 : 4) : 10;
+        if (Math.abs(lx) <= w / 2 + pad && Math.abs(ly) <= h / 2 + pad) return i;
     }
     return -1;
+}
+
+function hitTestModule(wx, wy) {
+    // Priorizar elementos pequeños (puertas, ventanas, muebles, columnas) sobre habitaciones
+    const smallHit = hitTestModuleFiltered(wx, wy, false);
+    if (smallHit >= 0) return smallHit;
+    return hitTestModuleFiltered(wx, wy, true);
 }
 
 function hitTestSuggestionPin(wx, wy) {

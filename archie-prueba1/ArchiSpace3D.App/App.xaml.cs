@@ -43,24 +43,38 @@ namespace ArchiSpace3D
                 if (hasSession)
                 {
                     ApiService.ResetSessionExpiryGuard();
-                    var usuario = await ApiService.GetUsuarioByIdAsync(UserSession.Idusuario);
-                    if (usuario is null || !usuario.Activo)
+                    var (reachable, unauthorized, usuario) = await ApiService.GetUsuarioWithStatusAsync(UserSession.Idusuario);
+                    if (unauthorized || (reachable && usuario is not null && !usuario.Activo))
                     {
                         await UserSession.ClearSession();
                         return;
                     }
 
-                    await UserSession.UpdateProfileFieldsAsync(usuario);
-                    try { await SignalRService.ConnectAsync(); } catch { }
+                    if (usuario != null)
+                        await UserSession.UpdateProfileFieldsAsync(usuario);
+                    if (reachable)
+                        try { await SignalRService.ConnectAsync(); } catch { }
 
                     MainThread.BeginInvokeOnMainThread(() =>
                     {
-                        _ = FirebasePushService.InicializarYRegistrarAsync();
                         window.Page = CreateShellForCurrentRole();
+                        _ = NotificationSyncService.InitializeAfterShellAsync();
                         _ = SystemNotificationService.ConsumePendingNotificationTapAsync();
                     });
                 }
             });
+
+            window.Resumed += (_, _) =>
+            {
+                if (UserSession.IsAuthenticated)
+                {
+                    NotificationSyncService.StartForegroundPolling();
+                    _ = NotificationSyncService.SyncUnreadToTrayAsync();
+                    _ = SignalRService.UnirseASalasDelUsuarioAsync();
+                }
+            };
+
+            window.Stopped += (_, _) => NotificationSyncService.StopForegroundPolling();
 
             return window;
         }

@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="ArchiSpace3D.App/ArchiSpace3D.App.csproj" />
+  <Project Path="ArchiSpace3D.Tests/ArchiSpace3D.Tests.csproj" />
 </Solution>
